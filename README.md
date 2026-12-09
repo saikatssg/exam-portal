@@ -55,6 +55,222 @@
 
 ---
 
+## Data Flow Diagrams (DFD)
+
+### Level 0 — Context Diagram
+
+```mermaid
+flowchart LR
+    Admin["NIELIT Kolkata Admin (01)"]
+    Mob["Partner Mobilizer (02-04)"]
+    Ext["External NIELIT Exam Portal"]
+    Portal(["NIELIT Kolkata Student Exam Portal"])
+    DB[("MariaDB exam_portal (16 Tables)")]
+
+    Admin -->|"Masters, Batch Setup, Student/Result .xlsx, Biometric Toggle, Voucher Approval"| Portal
+    Portal -->|"KPI Dashboard, PDF Vouchers, Admit Lists, 10 Excel/PDF Reports"| Admin
+    Mob -->|"Login Credentials & Batch Filters"| Portal
+    Portal -->|"Scoped Batches, Student Info & Exam Results"| Mob
+    Portal -->|"VERIFIED Candidate Admit Lists (.xlsx / .pdf)"| Ext
+    Ext -->|"Application Numbers & Exam Result Datasets (.xlsx)"| Portal
+    Portal <-->|"PDO Prepared Statements & Transactions"| DB
+```
+
+### Level 1 — End-to-End Module & RBAC Data Flow (M1–M6)
+
+```mermaid
+flowchart TD
+    User["Authenticated User / Guest"] -->|"Credentials & Session"| P0["0.0 Auth & Dynamic Navigation (userinfo / pageurl / pageaccess)"]
+    P0 -->|"Scoped Menu & Role Check"| P1["1.0 Batch Code Generation (BatchService)"]
+    P0 -->|"Scoped Student View"| P2["2.0 Student Import & Biometric Verify (StudentImportService / BiometricService)"]
+    P0 -->|"Results & Dashboard"| P6["6.0 Dashboard KPIs & 10 Reports (ReportService)"]
+
+    DS_M[("exam_portal.sql Masters: mobilizer, course_master, district_master, mobilizer_course_master")] -->|"Active Mobilizer & Authorized Course"| P1
+    P1 -->|"INSERT batch_code (ACTIVE)"| DS_B[("batchcode_master")]
+
+    DS_B -->|"Active batch_code"| P2
+    P2 -->|"15-Col .xlsx + AES-256 Aadhaar + Toggle"| DS_S[("students")]
+
+    DS_S -->|"WHERE biometric_status = VERIFIED"| P3["3.0 Exam Admit & EID- Generation (ExamService)"]
+    P3 -->|"INSERT EID- + application_number"| DS_E[("examination")]
+
+    DS_E -->|"exam_id & application_number"| P4["4.0 Result Processing & Reappear (ResultService)"]
+    P4 -->|"JSON paper_score, PASS/FAIL/ABSENT, reappear_count, fee_paid_by"| DS_R[("result")]
+    DS_R -->|"Failed Candidates (attempt + 1)"| P3
+
+    DS_R -->|"Result Items & Attempts"| P5["5.0 Dual Payment Voucher Engine (PaymentService)"]
+    DS_M -->|"Course duration (<=300h vs >300h)"| P5
+    P5 -->|"Atomic HQ (52.50/hr) & Mobilizer (20/hr - Deductions)"| DS_P[("payments & payment_items")]
+
+    DS_S --> P6
+    DS_E --> P6
+    DS_R --> P6
+    DS_P --> P6
+    P6 -->|"Dompdf PDF / PhpSpreadsheet .xlsx / Chart.js"| Out["Reports & Branded Vouchers"]
+```
+
+---
+
+## Entity-Relationship Diagram (ERD)
+
+```mermaid
+erDiagram
+    district_master ||--o{ mob_addr : "has district"
+    mob_addr ||--o{ mobilizer : "address for"
+    mobilizer ||--o{ mobilizer_course_master : "authorized for"
+    course_master ||--o{ mobilizer_course_master : "mapped to"
+
+    user_master ||--o{ userinfo : "defines role"
+    mobilizer ||--o{ userinfo : "links mobcode"
+    user_master ||--o{ pageaccess : "role access"
+    pageurl ||--o{ pageaccess : "grants page"
+
+    mobilizer ||--o{ batchcode_master : "runs batch"
+    district_master ||--o{ batchcode_master : "in district"
+    course_master ||--o{ batchcode_master : "teaches course"
+
+    batchcode_master ||--o{ students : "enrolls"
+    batchcode_master ||--o{ examination : "conducts"
+    students ||--o{ examination : "admitted via reg_no"
+    students ||--o{ result : "scores for"
+    examination ||--o| result : "evaluates"
+
+    batchcode_master ||--o{ payments : "billed under"
+    payments ||--o{ payment_items : "contains lines"
+    result ||--o{ payment_items : "settles item"
+
+    district_master {
+        varchar dist_code
+        varchar district_name
+        int status
+    }
+    course_master {
+        varchar course_code
+        varchar course_domain
+        varchar course_name
+        varchar course_type
+        int duration
+        int is_active
+    }
+    mob_addr {
+        int adr_id PK
+        varchar address_line1
+        varchar city
+        varchar po
+        varchar ps
+        varchar dist_code FK
+        varchar pincode
+    }
+    mobilizer {
+        varchar mobcode
+        varchar pro_name
+        varchar orgname
+        varchar email
+        int adr_id FK
+        int is_active
+    }
+    mobilizer_course_master {
+        varchar mobcode
+        varchar course_code
+        int status
+    }
+    user_master {
+        varchar usercode
+        varchar usertype
+        int userstatus
+    }
+    userinfo {
+        varchar username
+        varchar name
+        varchar mobcode
+        varchar password
+        varchar usercode
+    }
+    pageurl {
+        varchar pgid PK
+        varchar page_name
+        varchar page_icon
+        varchar page_url
+        varchar user_access_type
+    }
+    pageaccess {
+        varchar pgid PK,FK
+        varchar usercode PK
+    }
+    status_master {
+        int status_id PK
+        varchar status_abr
+        varchar status_dts
+    }
+    batchcode_master {
+        varchar batch_code PK
+        varchar mobcode
+        varchar dist_code
+        varchar course_code
+        date batch_month
+        date start_date
+        date end_date
+        enum status
+    }
+    students {
+        int id PK
+        varchar reg_no UK
+        varchar student_id UK
+        varchar batch_code FK
+        varchar full_name
+        date dob
+        varchar aadhaar_no
+        char aadhaar_hash
+        enum biometric_status
+    }
+    examination {
+        varchar exam_id PK
+        varchar reg_no FK
+        varchar application_number UK
+        varchar roll_number
+        varchar batch_code FK
+        tinyint attempt_no
+    }
+    result {
+        int result_id PK
+        varchar reg_no FK
+        varchar application_number FK
+        varchar exam_id UK,FK
+        varchar student_id FK
+        json paper_score
+        decimal total_marks
+        enum result_status
+        tinyint attempt_no
+        tinyint reappear_flag
+        int reappear_count
+        enum fee_paid_by
+    }
+    payments {
+        int payment_id PK
+        varchar payment_code UK
+        varchar batch_code FK
+        varchar mobcode
+        enum voucher_type
+        date voucher_month
+        decimal net_claimable
+        enum status
+    }
+    payment_items {
+        int item_id PK
+        int payment_id FK
+        int result_id FK
+        varchar reg_no
+        enum result_status
+        decimal course_fee
+        decimal reg_fee
+        decimal exam_fee
+        decimal exam_deduction
+        decimal net_amount
+    }
+```
+
+---
+
 ## Setup Instructions
 
 1. **Configure Environment:**
