@@ -1,0 +1,2688 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NIELIT Exam Portal – Project Flow Documentation</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --navy: #0F2340;
+      --navy-mid: #1B3560;
+      --navy-light: #2A4F8A;
+      --teal: #0A7EA4;
+      --teal-light: #12A8DC;
+      --amber: #D4860A;
+      --amber-light: #F5A623;
+      --green: #1A7A4A;
+      --green-light: #22A05E;
+      --red: #B52A2A;
+      --red-light: #E03030;
+      --slate: #4A5568;
+      --slate-light: #718096;
+      --bg: #F0F4F9;
+      --surface: #FFFFFF;
+      --surface-2: #EAF0F8;
+      --border: #CBD5E8;
+      --text: #1A2440;
+      --text-mid: #3A4A66;
+      --text-light: #6B7A99;
+      --mono: 'JetBrains Mono', monospace;
+    }
+
+    @media(prefers-color-scheme:dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0D1B2E;
+        --surface: #142038;
+        --surface-2: #1E2F4A;
+        --border: #2A3F60;
+        --text: #E8EEF8;
+        --text-mid: #A8B8D8;
+        --text-light: #6A82AA;
+        --navy: #1A3A6A;
+      }
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6
+    }
+
+    .site-header {
+      background: var(--navy);
+      color: white;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, .35)
+    }
+
+    .header-inner {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 12px 28px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap
+    }
+
+    .hbadge {
+      background: var(--teal);
+      color: white;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .07em;
+      padding: 3px 10px;
+      border-radius: 20px;
+      white-space: nowrap
+    }
+
+    .htitle {
+      font-size: 16px;
+      font-weight: 600;
+      flex: 1
+    }
+
+    .hsub {
+      font-size: 11px;
+      color: rgba(255, 255, 255, .5);
+      margin-top: 1px
+    }
+
+    .hnav {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap
+    }
+
+    .nav-btn {
+      background: rgba(255, 255, 255, .1);
+      border: 1px solid rgba(255, 255, 255, .18);
+      color: rgba(255, 255, 255, .8);
+      font-size: 11.5px;
+      padding: 5px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background .15s;
+      font-family: inherit
+    }
+
+    .nav-btn:hover,
+    .nav-btn.active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: white
+    }
+
+    .layout {
+      max-width: 1340px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 210px 1fr;
+      min-height: calc(100vh - 56px)
+    }
+
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 20px 0;
+      position: sticky;
+      top: 56px;
+      height: calc(100vh - 56px);
+      overflow-y: auto
+    }
+
+    .sl {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      color: var(--text-light);
+      padding: 0 18px;
+      margin: 14px 0 5px;
+      text-transform: uppercase
+    }
+
+    .si {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 18px;
+      font-size: 12.5px;
+      color: var(--text-mid);
+      cursor: pointer;
+      border-left: 3px solid transparent;
+      transition: all .15s
+    }
+
+    .si:hover {
+      background: var(--surface-2);
+      color: var(--text)
+    }
+
+    .si.active {
+      background: rgba(10, 126, 164, .08);
+      border-left-color: var(--teal);
+      color: var(--teal);
+      font-weight: 500
+    }
+
+    .sdot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0
+    }
+
+    .main {
+      padding: 28px 36px;
+      overflow-y: auto
+    }
+
+    .section {
+      display: none
+    }
+
+    .section.active {
+      display: block
+    }
+
+    .pt {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--navy);
+      letter-spacing: -.02em;
+      line-height: 1.2
+    }
+
+    .ps {
+      font-size: 13px;
+      color: var(--text-light);
+      margin-top: 5px;
+      margin-bottom: 24px
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px 24px;
+      margin-bottom: 18px
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--navy);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px
+    }
+
+    .icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      flex-shrink: 0
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px
+    }
+
+    .bb {
+      background: rgba(10, 126, 164, .12);
+      color: var(--teal)
+    }
+
+    .bg {
+      background: rgba(26, 122, 74, .12);
+      color: var(--green)
+    }
+
+    .ba {
+      background: rgba(212, 134, 10, .12);
+      color: var(--amber)
+    }
+
+    .br {
+      background: rgba(181, 42, 42, .12);
+      color: var(--red)
+    }
+
+    .bn {
+      background: rgba(15, 35, 64, .1);
+      color: var(--navy)
+    }
+
+    .g2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px
+    }
+
+    .g3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px
+    }
+
+    .flow-step {
+      display: flex;
+      gap: 14px;
+      position: relative
+    }
+
+    .flow-step::before {
+      content: '';
+      position: absolute;
+      left: 17px;
+      top: 38px;
+      bottom: -18px;
+      width: 2px;
+      background: var(--border)
+    }
+
+    .flow-step:last-child::before {
+      display: none
+    }
+
+    .snum {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      color: white;
+      font-size: 13px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+      position: relative;
+      z-index: 1
+    }
+
+    .sbody {
+      flex: 1;
+      padding-bottom: 22px
+    }
+
+    .stitle {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--navy);
+      margin-bottom: 5px
+    }
+
+    .sdesc {
+      font-size: 12.5px;
+      color: var(--text-mid);
+      line-height: 1.6
+    }
+
+    .stags {
+      margin-top: 7px;
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap
+    }
+
+    .code-block {
+      background: var(--navy);
+      color: #A8D4FF;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.75;
+      border-radius: 8px;
+      padding: 14px 18px;
+      overflow-x: auto;
+      margin: 10px 0
+    }
+
+    .kw {
+      color: #F5A623
+    }
+
+    .str {
+      color: #7EE787
+    }
+
+    .cmt {
+      color: #5A7299
+    }
+
+    .fn {
+      color: #79C0FF
+    }
+
+    .dt {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin: 8px 0
+    }
+
+    .dt th {
+      background: var(--navy);
+      color: white;
+      text-align: left;
+      padding: 9px 13px;
+      font-weight: 600;
+      font-size: 11.5px;
+      letter-spacing: .03em
+    }
+
+    .dt th:first-child {
+      border-radius: 7px 0 0 0
+    }
+
+    .dt th:last-child {
+      border-radius: 0 7px 0 0
+    }
+
+    .dt td {
+      padding: 8px 13px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-mid);
+      vertical-align: top
+    }
+
+    .dt tr:hover td {
+      background: var(--surface-2)
+    }
+
+    .mono {
+      font-family: var(--mono);
+      font-size: 11px
+    }
+
+    .alert {
+      border-left: 4px solid;
+      border-radius: 0 8px 8px 0;
+      padding: 11px 15px;
+      font-size: 12.5px;
+      margin: 10px 0;
+      line-height: 1.55
+    }
+
+    .al-b {
+      border-color: var(--teal);
+      background: rgba(10, 126, 164, .07);
+      color: var(--text-mid)
+    }
+
+    .al-a {
+      border-color: var(--amber);
+      background: rgba(212, 134, 10, .07);
+      color: var(--text-mid)
+    }
+
+    .al-g {
+      border-color: var(--green);
+      background: rgba(26, 122, 74, .07);
+      color: var(--text-mid)
+    }
+
+    .al-r {
+      border-color: var(--red);
+      background: rgba(181, 42, 42, .07);
+      color: var(--text-mid)
+    }
+
+    .fbox {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin: 9px 0
+    }
+
+    .flabel {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-light);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      margin-bottom: 5px
+    }
+
+    .formula {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--navy);
+      font-weight: 500
+    }
+
+    .sname {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--teal);
+      background: rgba(10, 126, 164, .08);
+      padding: 6px 12px;
+      border-radius: 6px 6px 0 0;
+      border: 1px solid var(--border);
+      border-bottom: none
+    }
+
+    .role-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden
+    }
+
+    .role-header {
+      padding: 13px 17px;
+      font-weight: 600;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 9px
+    }
+
+    .role-body {
+      padding: 13px 17px
+    }
+
+    .rperm {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      margin-bottom: 6px;
+      font-size: 12.5px;
+      color: var(--text-mid)
+    }
+
+    .rperm::before {
+      content: '✓';
+      color: var(--green);
+      font-weight: 700;
+      flex-shrink: 0
+    }
+
+    .pill-flow {
+      display: flex;
+      gap: 0;
+      flex-wrap: wrap;
+      margin: 10px 0
+    }
+
+    .pill {
+      background: var(--navy);
+      color: white;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 5px
+    }
+
+    .pill:first-child {
+      border-radius: 7px 0 0 7px
+    }
+
+    .pill:last-child {
+      border-radius: 0 7px 7px 0
+    }
+
+    .pa {
+      color: rgba(255, 255, 255, .35);
+      font-size: 9px
+    }
+
+    .ep {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 11px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      margin-bottom: 6px;
+      font-size: 12px
+    }
+
+    .method {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      flex-shrink: 0
+    }
+
+    .GET {
+      background: rgba(26, 122, 74, .12);
+      color: var(--green)
+    }
+
+    .POST {
+      background: rgba(10, 126, 164, .12);
+      color: var(--teal)
+    }
+
+    .PUT {
+      background: rgba(212, 134, 10, .12);
+      color: var(--amber)
+    }
+
+    .DELETE {
+      background: rgba(181, 42, 42, .12);
+      color: var(--red)
+    }
+
+    .epath {
+      font-family: var(--mono);
+      color: var(--text-mid);
+      flex: 1;
+      font-size: 11.5px
+    }
+
+    .edesc {
+      color: var(--text-light);
+      font-size: 11px
+    }
+
+    .tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px
+    }
+
+    .tnum {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--navy);
+      line-height: 1
+    }
+
+    .tlabel {
+      font-size: 11.5px;
+      color: var(--text-light);
+      margin-top: 3px
+    }
+
+    hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 22px 0
+    }
+
+    @media(max-width:900px) {
+
+      .g2,
+      .g3 {
+        grid-template-columns: 1fr
+      }
+
+      .layout {
+        grid-template-columns: 1fr
+      }
+
+      .sidebar {
+        display: none
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="hbadge">NIELIT KOLKATA</div>
+      <div>
+        <div class="htitle">Student Exam Portal — Project Flow Documentation</div>
+        <div class="hsub">MySQL + PHP · West Bengal District Operations · v1.0 2026</div>
+      </div>
+      <nav class="hnav">
+        <button class="nav-btn active" onclick="go('overview',this)">Overview</button>
+        <button class="nav-btn" onclick="go('codeformat',this)">Code Formats</button>
+        <button class="nav-btn" onclick="go('modules',this)">Modules</button>
+        <button class="nav-btn" onclick="go('database',this)">Database</button>
+        <button class="nav-btn" onclick="go('payment',this)">Payment Logic</button>
+        <button class="nav-btn" onclick="go('dashboard',this)">Dashboard</button>
+
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar">
+      <div class="sl">Project</div>
+      <div class="si active" onclick="go('overview',null,this)"><span class="sdot"
+          style="background:#0A7EA4"></span>Overview</div>
+      <div class="si" onclick="go('codeformat',null,this)"><span class="sdot" style="background:#1A7A4A"></span>Code
+        Formats</div>
+      <div class="sl">Process Flow</div>
+      <div class="si" onclick="go('modules',null,this)"><span class="sdot" style="background:#D4860A"></span>Module Flow
+      </div>
+      <div class="si" onclick="go('database',null,this)"><span class="sdot" style="background:#0F2340"></span>Database
+        Schema</div>
+      <div class="sl">Finance</div>
+      <div class="si" onclick="go('payment',null,this)"><span class="sdot" style="background:#B52A2A"></span>Payment
+        Logic</div>
+      <div class="sl">Technical</div>
+      <div class="si" onclick="go('dashboard',null,this)"><span class="sdot" style="background:#1A7A4A"></span>Dashboard
+        & Reports</div>
+
+    </nav>
+
+    <main class="main">
+
+      <!-- OVERVIEW -->
+      <section id="overview" class="section active">
+        <div class="pt">NIELIT Student Exam Portal</div>
+        <div class="ps">Complete project flow documentation — batch management, registration, examination, result
+          processing, payment vouchers &amp; reporting for West Bengal district operations</div>
+
+        <div class="g3" style="margin-bottom:22px">
+          <div class="tile">
+            <div class="tnum">6</div>
+            <div class="tlabel">Core Modules</div>
+          </div>
+          <div class="tile">
+            <div class="tnum">2</div>
+            <div class="tlabel">User Roles</div>
+          </div>
+          <div class="tile">
+            <div class="tnum">3</div>
+            <div class="tlabel">Mobilizers (WB)</div>
+          </div>
+        </div>
+
+        <div class="g2">
+          <div class="role-card">
+            <div class="role-header" style="background:#0F2340;color:white">🏛️ NIELIT Kolkata — Admin</div>
+            <div class="role-body">
+              <div class="rperm">Generate &amp; manage batch codes for all mobilizers</div>
+              <div class="rperm">Import student datasets from NIELIT HQ Excel Dataset export</div>
+              <div class="rperm">Manually toggle Aadhaar / biometric verification status</div>
+              <div class="rperm">Upload exam result datasets (passed / failed) from NIELIT portal</div>
+              <div class="rperm">Generate and approve NIELIT HQ payment vouchers</div>
+              <div class="rperm">Generate mobilizer-wise payment vouchers</div>
+              <div class="rperm">Access full admin dashboard &amp; yearly financial reports</div>
+
+            </div>
+          </div>
+          <div class="role-card">
+            <div class="role-header" style="background:#0A7EA4;color:white">👤 Mobilizer (3 Assigned)</div>
+            <div class="role-body">
+              <div class="rperm">View batches assigned to their mobilizer code only</div>
+              <div class="rperm">View student registration list per batch</div>
+              <div class="rperm">Track exam results for their students</div>
+              <div class="rperm">View their own payment vouchers (read-only)</div>
+              <div class="rperm">View pass/fail reports per batch &amp; center</div>
+              <div class="rperm">Track reappear candidate exam fee adjustments in ledger</div>
+            </div>
+          </div>
+        </div>
+
+        <hr>
+        <div class="card">
+          <div class="card-title"><span class="icon" style="background:rgba(10,126,164,.1)">📋</span>End-to-End System
+            Flow</div>
+          <div class="pill-flow">
+            <div class="pill">1 NIELIT HQ Dataset</div>
+            <div class="pill"><span class="pa">▶</span>Excel Export</div>
+            <div class="pill"><span class="pa">▶</span>Batch Creation</div>
+            <div class="pill"><span class="pa">▶</span>Student Import</div>
+            <div class="pill"><span class="pa">▶</span>Aadhaar Verify</div>
+            <div class="pill"><span class="pa">▶</span>Exam Creation/div>
+              <div class="pill"><span class="pa">▶</span>Result Process</div>
+              <div class="pill"><span class="pa">▶</span>Payment Vouchers</div>
+
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span class="icon" style="background:rgba(212,134,10,.1)">🗺️</span>Operational
+              Geography</div>
+            <p style="font-size:12.5px;color:var(--text-mid);margin-bottom:12px">Portal covers all 23 districts of West
+              Bengal.</p>
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>Entity</th>
+                  <th>Count</th>
+                  <th>Code Format</th>
+                  <th>Example</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Mobilizer</td>
+                  <td>3 (fixed)</td>
+                  <td class="mono">2-digit numeric</td>
+                  <td class="mono">04, 05, 06</td>
+                </tr>
+                <tr>
+                  <td>District (WB)</td>
+                  <td>23</td>
+                  <td class="mono">2-digit numeric</td>
+                  <td class="mono">01, 03, 07…</td>
+                </tr>
+
+                <tr>
+                  <td>Course</td>
+                  <td>As per Annexure I</td>
+                  <td class="mono">3-digit numeric</td>
+                  <td class="mono">018, 024…</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="alert al-a">
+            <strong>Fee Thresholds (per Annexure III):</strong><br>
+            <strong>&gt; 300 hrs</strong>: Reg ₹200 · Exam ₹1,300 &nbsp;|&nbsp; <strong>≤ 300 hrs</strong>: Reg ₹100 ·
+            Exam ₹800 &nbsp;|&nbsp; HQ Course Rate: ₹52.5/hr<br>
+            <strong>HQ course fee is paid ONCE in total per candidate</strong> (100% spread across attempts). Reg Fee
+            charged once only (1st attempt).<br>
+            <strong>NIELIT HQ — 1st PASS</strong>: 100% (Dur×₹52.5) + Reg (once) + Exam Fee from HQ - Claim by Nielit
+            Kol<br>
+            <strong>NIELIT HQ — 1st FAIL/Absent</strong>: 30% (Dur×₹52.5) + Reg (once) · Exam Fee claimed from
+            <em>Nielit Kolkata</em><br>
+            <strong>NIELIT HQ — Reappear PASS</strong>: remaining 70% (Dur×₹52.5) + Exam Fee from HQ · [cumulative 100%
+            course fee now complete]<br>
+            <strong>NIELIT HQ — Reappear FAIL/Absent</strong>: ₹0 course fee (30% already claimed; total stays at 30%) ·
+            Exam Fee claimed from <em>Mobilizer</em><br>
+            <strong>Exam Fee rule:</strong> PASS (any attempt) → Exam Fee from HQ &nbsp;|&nbsp; FAIL/Absent (any
+            attempt) → Exam Fee deducted from Mobilizer voucher<br>
+            <strong>Mobilizer — PASS</strong>: Dur×₹20, no exam deduction &nbsp;|&nbsp; <strong>FAIL/Absent (any
+              attempt)</strong>: ₹0 course; Exam Fee deducted from total voucher
+          </div>
+      </section>
+
+      <!-- CODE FORMATS -->
+      <section id="codeformat" class="section">
+        <div class="pt">Code Format Reference</div>
+        <div class="ps">All system-generated identifiers — their composition, segment rules, and examples</div>
+
+        <div class="card">
+          <div class="card-title"><span class="icon" style="background:rgba(10,126,164,.1)">🔢</span>Batch Code —
+            Primary Key for All Modules</div>
+          <div class="fbox">
+            <div class="flabel">Structure</div>
+            <div class="formula">MobCode(2) + DistCode(2) + CourseCode(3) + MMYYYY(6) +"/" + SeqNo(2)</div>
+          </div>
+          <div class="fbox">
+            <div class="flabel">Example — Mobilizer 04 · District 01 · Course 018 · November 2026 · First batch</div>
+            <div class="formula" style="color:var(--teal);font-size:15px;letter-spacing:.05em">04 01 018 112026 /01
+            </div>
+          </div>
+          <table class="dt" style="margin-top:12px">
+            <thead>
+              <tr>
+                <th>Segment</th>
+                <th>Length</th>
+                <th>Source / Rule</th>
+                <th>Example</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Mobilizer Code</td>
+                <td>2 chars</td>
+                <td>Assigned on mobilizer creation</td>
+                <td class="mono">04</td>
+              </tr>
+              <tr>
+                <td>District Code</td>
+                <td>2 chars</td>
+                <td>master_districts table</td>
+                <td class="mono">01</td>
+              </tr>
+              <tr>
+                <td>Course Code</td>
+                <td>3 chars</td>
+                <td>master_courses (Annexure I)</td>
+                <td class="mono">018</td>
+              </tr>
+              <tr>
+                <td>Month &amp; Year</td>
+                <td>6 chars MMYYYY</td>
+                <td>Batch start month</td>
+                <td class="mono">112026</td>
+              </tr>
+              <tr>
+                <td>Sequence Number</td>
+                <td>2 chars</td>
+                <td>Auto-increment per mob+dist+course+month</td>
+                <td class="mono">01</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="alert al-b" style="margin-top:10px">The batch_code is the foreign key linking students,
+            exam_attempts, payments, and certificates. All downstream codes are prefixed or derived from it.</div>
+        </div>
+
+        <div class="g2">
+          <div class="card">
+            <div class="card-title"><span class="icon" style="background:rgba(26,122,74,.1)">🎓</span>Student
+              Registration Number (reg_no)</div>
+            <div class="fbox">
+              <div class="flabel">Format — Portal Registration Number</div>
+              <div class="formula">NIELIT Regn Number</div>
+            </div>
+            <div class="fbox">
+              <div class="flabel">Example</div>
+              <div class="formula" style="color:var(--teal)">Like - 10362751</div>
+            </div>
+            <p style="font-size:12.5px;color:var(--text-mid)">Assigned at Excel import commit. This is the cross-table
+              foreign key (reg_no) used in examination and result tables. </p>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="icon" style="background:rgba(26,122,74,.1)">🪪</span>Student ID
+              (student_id)</div>
+            <div class="fbox">
+              <div class="flabel">Format — ID Card / Internal Reference</div>
+              <div class="formula">BatchCode + SeqNo(3)&nbsp; </div>
+            </div>
+            <div class="fbox">
+              <div class="flabel">Example</div>
+              <div class="formula" style="color:var(--green)">040101811202601/001</div>
+            </div>
+            <p style="font-size:12.5px;color:var(--text-mid)">BatchCode followed directly by the 3-digit sequence
+              number. Used on student ID cards and ID-card-level result lookups.</p>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="icon" style="background:rgba(212,134,10,.1)">📝</span>Exam ID (exam_id)
+            </div>
+            <div class="fbox">
+              <div class="flabel">Format — System Generated on Exam Admission</div>
+              <div class="formula">EID- + BatchCode + SeqNo(3)</div>
+            </div>
+            <div class="fbox">
+              <div class="flabel">Example</div>
+              <div class="formula" style="color:var(--amber)">EID-040101811202601001</div>
+            </div>
+            <p style="font-size:12.5px;color:var(--text-mid)">Generated only for Aadhaar-VERIFIED students when they are
+              added to the exam list. The prefix is <strong>EID-</strong> (not EXID). A new exam_id is issued per
+              attempt — reappear candidates get a fresh exam_id with attempt_no incremented.</p>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="icon" style="background:rgba(10,126,164,.1)">📋</span>NIELIT
+              Application Number</div>
+            <div class="fbox">
+              <div class="flabel">Format — From NIELIT Examination Form (external)</div>
+              <div class="formula">Supplied by NIELIT HQ exam portal</div>
+            </div>
+            <div class="fbox">
+              <div class="flabel">Example</div>
+              <div class="formula" style="color:var(--teal)">EOIT0127082174</div>
+            </div>
+            <p style="font-size:12.5px;color:var(--text-mid)">This number is <strong>not</strong> system-generated. It
+              comes from the NIELIT examination form submitted to the central exam portal. It is imported and stored in
+              the examination table as a UNIQUE key alongside the system exam_id.</p>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="icon" style="background:rgba(10,126,164,.1)">💳</span>Payment Code —
+              NIELIT</div>
+            <div class="fbox">
+              <div class="flabel">Format</div>
+              <div class="formula">BatchCode / AdminCode / 001</div>
+            </div>
+            <p style="font-size:12.5px;color:var(--text-mid)">Monthly voucher for HQ claim. AdminCode identifies the
+              NIELIT Kolkata admin who processed and approved the voucher. 3-digit sequence per batch per month.</p>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="icon" style="background:rgba(212,134,10,.1)">💳</span>Payment Code —
+              Mobilizer</div>
+            <div class="fbox">
+              <div class="flabel">Format</div>
+              <div class="formula">BatchCode / MobCode / 001</div>
+            </div>
+            <p style="font-size:12.5px;color:var(--text-mid)">Mobilizer's separate monthly voucher. Reappear exam fee
+              deductions are tracked and adjusted here. Each mobilizer's vouchers are scoped to their own mob_code.</p>
+          </div>
+        </div>
+
+
+      </section>
+
+      <!-- MODULES -->
+      <section id="modules" class="section">
+        <div class="pt">Module Flow</div>
+        <div class="ps">End-to-end operational process across all six portal modules in execution order</div>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom:18px"><span class="icon"
+              style="background:rgba(15,35,64,.1)">M1</span>Batch Code Generation</div>
+          <div class="flow-step">
+            <div class="snum" style="background:#0F2340">1</div>
+            <div class="sbody">
+              <div class="stitle">Admin Creates Batch Code</div>
+              <div class="sdesc">Admin selects: Mobilizer → District → Course Name → Start Date → End Date. </div>
+              <div class="stags"><span class="badge bb">Admin Only</span><span class="badge bn">PHP Form</span></div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="snum" style="background:#0F2340">2</div>
+            <div class="sbody">
+              <div class="stitle">System Auto-Generates Batch Code</div>
+              <div class="sdesc">Service layer composes: MobCode + DistCode + CourseCode + MMYYYY + 2-digit sequence.
+              </div>
+              <div class="stags"><span class="badge bg">Auto-generated</span><span class="badge bn">PHP & MySQL</span>
+              </div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="snum" style="background:#0F2340">3</div>
+            <div class="sbody">
+              <div class="stitle">Batch Stored with Status ACTIVE</div>
+              <div class="sdesc">Batch record saved to <code>batches</code> table: batch_code (PK), mob_code,
+                district_id, course_code, start_date, end_date, batch_month, status=ACTIVE, created_by, created_at.
+                Batch code displayed and downloadable.</div>
+              <div class="stags"><span class="badge bb">DB: batchcode_master</span></div>
+            </div>
+          </div>
+        </div>
+
+        <hr>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:18px"><span class="icon"
+              style="background:rgba(10,126,164,.1)">M2</span>Student Registration</div>
+          <div class="flow-step">
+            <div class="snum" style="background:#0A7EA4">1</div>
+            <div class="sbody">
+              <div class="stitle">Excel Dataset Collection after Nielit Online Registration</div>
+              <div class="sdesc">Students will enroll from NIELIT Online Student Registration enrollment Form. Required
+                fields:NIELIT Regn. number, NIELIT Registraion Application Number, first name, last name, Aadhaar
+                number, DOB, gender, educational qualification, mobile, address, district,po,ps,state,pin</div>
+              <div class="stags"><span class="badge bb">Excel Dataset</span><span class="badge bn">External</span></div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="snum" style="background:#0A7EA4">2</div>
+            <div class="sbody">
+              <div class="stitle">Excel Export and Upload to Portal</div>
+              <div class="sdesc">Admin downloads the Google Sheets response as Excel (.xlsx). In the portal, selects the
+                target batch code and uploads the Excel. SheetJS (browser) or xlsx (Node) parses and renders a preview
+                table before import commit.</div>
+              <div class="stags"><span class="badge ba">Excel Import</span><span class="badge bb">Admin Action</span>
+              </div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="snum" style="background:#0A7EA4">3</div>
+            <div class="sbody">
+              <div class="stitle">Duplicate Check and Validation</div>
+              <div class="sdesc">System checks: Aadhaar uniqueness per batch, mandatory field completeness, DOB age
+                eligibility per NSQF course requirements (Annexure I). Duplicate Aadhaar rows flagged in red in preview.
+                Admin resolves before commit.</div>
+              <div class="stags"><span class="badge br">Validation</span><span class="badge bn">Server-side</span></div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="snum" style="background:#0A7EA4">4</div>
+            <div class="sbody">
+              <div class="stitle">Dual ID Assignment on Commit</div>
+              <div class="sdesc">On confirmed import: each student receives <strong>reg_no</strong> = BatchCode/SeqNo
+                (3-digit, e.g. …001/001) used as the cross-table registration key, and <strong>student_id</strong> =
+                BatchCode+SeqNo (concatenated, e.g. …001001) used on ID cards. biometric_status defaults to PENDING.
+                reg_status = REGISTERED. Aadhaar field left null until physical verification.</div>
+              <div class="stags"><span class="badge bg">Dual Key</span><span class="badge bb">DB: students</span></div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="snum" style="background:#0A7EA4">5</div>
+            <div class="sbody">
+              <div class="stitle">Aadhaar / Biometric Verification — Manual Step</div>
+              <div class="sdesc">Admin manually toggles biometric_status to VERIFIED or REJECTED per student after
+                physical Aadhaar verification at center. This is controlled manually — no auto-verify. Only VERIFIED
+                students proceed to examination.</div>
+              <div class="stags"><span class="badge br">Manual Toggle</span><span class="badge ba">Status Update</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <hr>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:18px"><span class="icon"
+              style="background:rgba(212,134,10,.1)">M3</span>Examination Module</div>
+          <div class="flow-step">
+            <div class="snum" style="background:#D4860A">1</div>
+            <div class="sbody">
+              <div class="stitle">Generate Exam Admit List</div>
+              <div class="sdesc">System filters students WHERE biometric_status = 'VERIFIED' for the selected batch.
+                Generates Exam IDs (prefix <strong>EID-</strong> + BatchCode + SeqNo). Verified student data is inserted
+                into the <strong>examination</strong> table. Admit list exported as PDF or Excel and submitted to
+                NIELIT's online exam portal for application_number assignment.</div>
+              <div class="stags"><span class="badge bb">VERIFIED only</span><span class="badge bg">DB:
+                  examination</span></div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="snum" style="background:#D4860A">2</div>
+            <div class="sbody">
+              <div class="stitle">Exam Conducted on NIELIT Official Portal</div>
+              <div class="sdesc">Examination happens externally on NIELIT's official online exam portal. The result
+                dataset containing: exam_id, student details, marks, pass/fail status is downloaded as Excel from that
+                system.</div>
+              <div class="stags"><span class="badge bn">External System</span></div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="snum" style="background:#D4860A">3</div>
+            <div class="sbody">
+              <div class="stitle">Result Dataset Upload</div>
+              <div class="sdesc">Admin uploads the exam result Excel. System maps rows by EXID. Expected columns: NIELIT
+                Exam Application Number, Roll Number,regn_no,student_id,batchcode,exam_id, student_name (for
+                validation), marks_obtained, pass_fail (PASS/FAIL/ABSENT), attempt_number. Mismatches and unmatched IDs
+                flagged for review.last_attend_roll_number,last_attend_exam_appliaction_no</div>
+              <div class="stags"><span class="badge ba">Excel Import</span><span class="badge br">Validation</span>
+              </div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="snum" style="background:#D4860A">4</div>
+            <div class="sbody">
+              <div class="stitle">Result Processing and Fee Ledger Update</div>
+              <div class="sdesc">Result rows inserted into the <strong>result</strong> table keyed by reg_no ,
+                roll_number,exam_application_number , exam_id + student_id. result_status set to PASS/FAIL/ABSENT.
+                PASSED: FAILED: reappear_flag set to 1, reappear_count will incremental, exam fee for next attempt
+                logged to mobilizer's deduction ledger if passed that will be 0.</div>
+              <div class="stags"><span class="badge bb">DB: result</span><span class="badge ba">Auto Ledger</span></div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="snum" style="background:#D4860A">5</div>
+            <div class="sbody">
+              <div class="stitle">Reappear Candidate Handling</div>
+              <div class="sdesc">Failed candidates can appear for a subsequent session. A new EXID is issued (attempt_no
+                = 2, 3…). Mobilizer pays the exam fee for the reappear attempt — this is deducted from their next
+                monthly payment total. If the reappear candidate passes, mobilizer can claim Course Duration × ₹20 for
+                that candidate.</div>
+              <div class="stags"><span class="badge br">Reappear Logic</span><span class="badge ba">Fee
+                  Adjustment</span></div>
+            </div>
+          </div>
+        </div>
+
+        <hr>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:14px"><span class="icon"
+              style="background:rgba(26,122,74,.1)">M4</span>Result Module</div>
+          <div class="g2">
+            <div class="alert al-g"><strong>Passed Students (1st attempt):</strong><br>Result generated:
+              RT-BatchCode/001. NIELIT claims 100% course fee + Reg Fee (once) + Exam Fee. Mobilizer claims Duration ×
+              ₹20. No exam deduction for mobilizer.</div>
+            <div class="alert al-r"><strong>Failed / Absent Students:</strong><br>NIELIT claims 30% course fee + Reg Fee
+              (once) — no Exam Fee on failure. Mobilizer course claim = No claim for failed/absent candidate but exam
+              fees will deducted from mobilizer's total voucher ammount.</div>
+          </div>
+          <table class="dt" style="margin-top:12px">
+            <thead>
+              <tr>
+                <th>Report Type</th>
+                <th>Dimension</th>
+                <th>Export Format</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Batch Result Summary</td>
+                <td>Appeared / Passed / Failed per batch</td>
+                <td>PDF, Excel</td>
+              </tr>
+              <tr>
+                <td>Course-wise Result Report</td>
+                <td>Aggregated by course code</td>
+                <td>Excel</td>
+              </tr>
+              <tr>
+                <td>Mobilizer Result Report</td>
+                <td>All batches under a mobilizer</td>
+                <td>PDF</td>
+              </tr>
+              <tr>
+                <td>District-wise Result</td>
+                <td>District-level pass rate &amp; counts</td>
+                <td>Excel + Chart</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <hr>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:18px"><span class="icon"
+              style="background:rgba(181,42,42,.1)">M5</span>Payment Module — Dual Voucher Generation</div>
+          <div class="alert al-a" style="margin-bottom:16px">Payment vouchers generated monthly per batch code —
+            separately for NIELIT (HQ claim) and each Mobilizer. Both vouchers are generated in one operation from the
+            same result dataset.</div>
+          <div class="flow-step">
+            <div class="snum" style="background:#B52A2A">1</div>
+            <div class="sbody">
+              <div class="stitle">Monthly Batch + Month Selection</div>
+              <div class="sdesc">Admin selects month-year and one or more batch codes. System fetches all
+                result-processed, Aadhaar-verified students for that period with their pass/fail status.</div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="snum" style="background:#B52A2A">2</div>
+            <div class="sbody">
+              <div class="stitle">NIELIT Kolkata Voucher Calculation</div>
+              <div class="sdesc">PASSED (1st) → 100% (Duration×52.5) + Reg Fee + Exam Fee. FAILED/Absent (1st) → 30%
+                (Duration×52.5) + Reg Fee, no Exam Fee. Reappear PASS → 70% (Duration×52.5) + Exam Fee. Reappear FAIL →
+                No claim . Voucher code: BatchCode/AdminCode/SeqNo.<br><span
+                  style="display:block;margin-top:10px;font-style: italic;color:#f01a1a;;font-weight: 500;">Nielit
+                  Kolkata claim the exam fee for every FAILED/Absent/Reappear (n times attempt) candidate in total by
+                  deducted from Mobilizer total claim amount(Passed candidate)</span></div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="snum" style="background:#B52A2A">3</div>
+            <div class="sbody">
+              <div class="stitle">Mobilizer Voucher Calculation</div>
+              <div class="sdesc">PASSED (1st): Duration × ₹20 — no exam deduction. <br>FAILED/Absent(any result): course
+                claim = ₹0 for failed; <br>PASSED (reappear) : Duration × ₹20 for reappear PASS. <br><span
+                  style="color:red;font-weight: bolder;">Exam fee<sup>*</sup> will applicable for every
+                  FAILED/Absent/Reappear candidate deducted from total voucher.</span><br> Net = Σ passed course fees −
+                Σ exam fees for failed/absent/reappear. Voucher code: BatchCode/MobCode/SeqNo.</div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="snum" style="background:#B52A2A">4</div>
+            <div class="sbody">
+              <div class="stitle">Voucher Generation, Approval and Submission</div>
+              <div class="sdesc">Two separate PDF invoices generated with student-wise breakdown. Stored in DB with
+                status DRAFT. Admin reviews → APPROVED → SUBMITTED to HQ. PDF locked after APPROVED. Download available
+                at each stage.</div>
+              <div class="stags"><span class="badge bg">PDF Export</span><span class="badge bb">DB: payments</span><span
+                  class="badge ba">Status Workflow</span></div>
+            </div>
+          </div>
+        </div>
+
+        <hr>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:14px"><span class="icon"
+              style="background:rgba(10,126,164,.1)">M6</span>Report Generation Module</div>
+          <div class="g2">
+            <div>
+              <div style="font-size:13px;font-weight:600;color:var(--navy);margin-bottom:8px">Monthly Reports</div>
+              <ul style="font-size:12.5px;color:var(--text-mid);list-style:none;line-height:2">
+                <li>✦ Batch-wise registration count</li>
+                <li>✦ Exam appeared vs registered ratio</li>
+                <li>✦ Pass / fail count per batch &amp; mobilizer</li>
+                <li>✦ Payment voucher status tracker</li>
+                <li>✦ Reappear fee adjustment ledger</li>
+              </ul>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:600;color:var(--navy);margin-bottom:8px">Annual / Financial Reports
+              </div>
+              <ul style="font-size:12.5px;color:var(--text-mid);list-style:none;line-height:2">
+                <li>✦ Yearly pass rate by course &amp; district</li>
+                <li>✦ Total NIELIT HQ claim amount</li>
+                <li>✦ Total mobilizer payout summary</li>
+                <li>✦ Progress graphs (bar, line, pie)</li>
+                <li>✦ Financial year (April–March) report</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DATABASE -->
+      <section id="database" class="section">
+        <div class="pt">Database Schema</div>
+        <div class="ps">Partial schema aligned to <code>exam_portal.sql</code> — master tables carried from actual SQL;
+          student, examination, and result tables follow the updated business logic</div>
+
+        <div class="alert al-b" style="margin-bottom:16px">
+          <strong>Schema source:</strong> Master tables below (<code>course_master</code>, <code>mobilizer</code>,
+          <code>mob_addr</code>, <code>mobilizer_status</code>, <code>mobilizer_course_master</code>,
+          <code>district_master</code>) are taken verbatim from <strong>exam_portal.sql</strong>. Downstream tables
+          (<code>batches</code>, <code>students</code>, <code>examination</code>, <code>result</code>,
+          <code>payments</code>, <code>certificates</code>) are designed to extend that partial schema.
+        </div>
+
+        <!-- MASTER TABLES header -->
+        <div
+          style="font-size:13px;font-weight:700;color:var(--navy);letter-spacing:.03em;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid var(--border)">
+          ① Master / Reference Tables — from exam_portal.sql</div>
+
+        <div class="g2">
+          <div>
+            <div class="sname">district_master</div>
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Type</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">dist_code</td>
+                  <td>VARCHAR(5) PK</td>
+                  <td>e.g. 14 → Kolkata</td>
+                </tr>
+                <tr>
+                  <td class="mono">district_name</td>
+                  <td>VARCHAR(100) NOT NULL</td>
+                  <td>e.g. South 24 Parganas</td>
+                </tr>
+                <tr>
+                  <td class="mono">status</td>
+                  <td>INT(3) </td>
+                  <td>DEFAULT 1</td>
+                </tr>
+                <tr>
+                  <td class="mono">created_at</td>
+                  <td>DATETIME DEFAULT</td>
+                  <td>current_timestamp()</td>
+                </tr>
+                <tr>
+                  <td class="mono">created_by</td>
+                  <td>VARCHAR(20) </td>
+                  <td>DEFAULT 'GS123'</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="alert al-g" style="margin-top:6px;font-size:11.5px">24 WB districts seeded (01–24). dist_code
+              maps into the batch_code composite.</div>
+          </div>
+          <div>
+            <div class="sname">course_master</div>
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Type</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">course_code</td>
+                  <td>VARCHAR(5) PK</td>
+                  <td>e.g. 001–098, 201…</td>
+                </tr>
+                <tr>
+                  <td class="mono">course_domain</td>
+                  <td>VARCHAR(50) NOT NULL</td>
+                  <td>IT / ELEC</td>
+                </tr>
+                <tr>
+                  <td class="mono">course_name</td>
+                  <td>VARCHAR(200) NOT NULL</td>
+                  <td>NSQF course name</td>
+                </tr>
+                <tr>
+                  <td class="mono">course_type</td>
+                  <td>VARCHAR(30)</td>
+                  <td>NSQF-3 … NSQF-6</td>
+                </tr>
+                <tr>
+                  <td class="mono">duration</td>
+                  <td>INT(10) UNSIGNED DEFAULT 0</td>
+                  <td>Total course hours</td>
+                </tr>
+                <tr>
+                  <td class="mono">theory</td>
+                  <td>INT(10) UNSIGNED DEFAULT 0</td>
+                  <td>No. of theory papers</td>
+                </tr>
+                <tr>
+                  <td class="mono">practical</td>
+                  <td>INT(10) UNSIGNED DEFAULT 0</td>
+                  <td>No. of practical papers</td>
+                </tr>
+                <tr>
+                  <td class="mono">abr</td>
+                  <td>VARCHAR(25)</td>
+                  <td>Abbreviation</td>
+                </tr>
+                <tr>
+                  <td class="mono">course_url</td>
+                  <td>VARCHAR(255)</td>
+                  <td>NQR syllabus link</td>
+                </tr>
+                <tr>
+                  <td class="mono">is_active</td>
+                  <td>INT(2) DEFAULT 1</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">created_at / updated_at</td>
+                  <td>DATETIME</td>
+                  <td>Default current_timestamp()</td>
+                </tr>
+                <tr>
+                  <td class="mono">created_by</td>
+                  <td>VARCHAR(20)</td>
+                  <td>Default 'GS123'</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div class="sname">mob_addr</div>
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Type</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">adr_id</td>
+                  <td>INT PK AUTO_INCREMENT</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">address_line1</td>
+                  <td>VARCHAR(50) NOT NULL</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">address_line2</td>
+                  <td>VARCHAR(50)</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">city</td>
+                  <td>VARCHAR(30)</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">po</td>
+                  <td>VARCHAR(50) NOT NULL</td>
+                  <td>Post Office</td>
+                </tr>
+                <tr>
+                  <td class="mono">ps</td>
+                  <td>VARCHAR(50) NOT NULL</td>
+                  <td>Police Station</td>
+                </tr>
+                <tr>
+                  <td class="mono">state</td>
+                  <td>VARCHAR(25) DEFAULT 'West Bengal'</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">dist_code</td>
+                  <td>VARCHAR(5) FK → district_master</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">pincode</td>
+                  <td>VARCHAR(10) NOT NULL</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">created_at</td>
+                  <td>DATETIME DEFAULT NOW()</td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div class="sname">mobilizer</div>
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Type</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">mobcode</td>
+                  <td>VARCHAR(5) PK</td>
+                  <td>01–04 (NIELIT + 3 partners)</td>
+                </tr>
+                <tr>
+                  <td class="mono">pro_name</td>
+                  <td>VARCHAR(50) NOT NULL</td>
+                  <td>Contact person name</td>
+                </tr>
+                <tr>
+                  <td class="mono">orgname</td>
+                  <td>VARCHAR(50)</td>
+                  <td>Organisation name</td>
+                </tr>
+                <tr>
+                  <td class="mono">phone1 / phone2</td>
+                  <td>VARCHAR(15)</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">email</td>
+                  <td>VARCHAR(50)</td>
+                  <td>Login email</td>
+                </tr>
+                <tr>
+                  <td class="mono">adr_id</td>
+                  <td>INT FK → mob_addr</td>
+                  <td>ON DELETE SET NULL</td>
+                </tr>
+                <tr>
+                  <td class="mono">is_active</td>
+                  <td>INT(3) DEFAULT 1</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">created_at / updated_at</td>
+                  <td>DATETIME</td>
+                  <td>Audit timestamps</td>
+                </tr>
+                <tr>
+                  <td class="mono">created_by</td>
+                  <td>VARCHAR(20)</td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div class="sname">mobilizer_status</div>
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Type</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">mobcode</td>
+                  <td>VARCHAR(5) FK → mobilizer</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">status</td>
+                  <td>VARCHAR(10)</td>
+                  <td>'Activate' / 'Deactivate'</td>
+                </tr>
+                <tr>
+                  <td class="mono">end_date</td>
+                  <td>DATE NOT NULL</td>
+                  <td>Agreement end date</td>
+                </tr>
+                <tr>
+                  <td class="mono">regn_by / regn_at</td>
+                  <td>VARCHAR / TIMESTAMP</td>
+                  <td>Created by / when</td>
+                </tr>
+                <tr>
+                  <td class="mono">update_by / update_at</td>
+                  <td>VARCHAR / TIMESTAMP</td>
+                  <td>Last updated</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div class="sname">mobilizer_course_master</div>
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Type</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">mobcode</td>
+                  <td>VARCHAR(5) FK → mobilizer</td>
+                  <td>Composite PK with course_code</td>
+                </tr>
+                <tr>
+                  <td class="mono">course_code</td>
+                  <td>VARCHAR(5) FK → course_master</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">status</td>
+                  <td>INT DEFAULT 1</td>
+                  <td>1=Authorised, 0=Suspended</td>
+                </tr>
+                <tr>
+                  <td class="mono">regn_by / Regn_at</td>
+                  <td>VARCHAR / TIMESTAMP</td>
+                  <td>Created by / when</td>
+                </tr>
+                <tr>
+                  <td class="mono">update_by / updated_at</td>
+                  <td>VARCHAR / TIMESTAMP</td>
+                  <td>Last updated</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <hr>
+        <!-- OPERATIONAL TABLES -->
+        <div
+          style="font-size:13px;font-weight:700;color:var(--navy);letter-spacing:.03em;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid var(--border)">
+          ② Operational Tables — extended design</div>
+
+        <div class="g2">
+          <div>
+            <div class="sname">centers</div>
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Type</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">center_code</td>
+                  <td>VARCHAR(5) PK</td>
+                  <td>3-digit e.g. 012</td>
+                </tr>
+                <tr>
+                  <td class="mono">center_name</td>
+                  <td>VARCHAR(120) NOT NULL</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">mobcode</td>
+                  <td>VARCHAR(5) FK → mobilizer</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">dist_code</td>
+                  <td>VARCHAR(5) FK → district_master</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">address</td>
+                  <td>TEXT</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">is_active</td>
+                  <td>INT(2) DEFAULT 1</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">created_at</td>
+                  <td>DATETIME DEFAULT NOW()</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">created_by</td>
+                  <td>VARCHAR(20)</td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div class="sname">batches</div>
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Type</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">batch_code</td>
+                  <td>VARCHAR(25) PK</td>
+                  <td>MobCode+DistCode+CenterCode+CourseCode+MMYYYY+SeqNo(2)</td>
+                </tr>
+                <tr>
+                  <td class="mono">mobcode</td>
+                  <td>VARCHAR(5) FK → mobilizer</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">dist_code</td>
+                  <td>VARCHAR(5) FK → district_master</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">center_code</td>
+                  <td>VARCHAR(5) FK → centers</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">course_code</td>
+                  <td>VARCHAR(5) FK → course_master</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">batch_month</td>
+                  <td>DATE</td>
+                  <td>First day of month</td>
+                </tr>
+                <tr>
+                  <td class="mono">start_date</td>
+                  <td>DATE NOT NULL</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">end_date</td>
+                  <td>DATE NOT NULL</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">status</td>
+                  <td>ENUM('ACTIVE','CLOSED')</td>
+                  <td>Default: ACTIVE</td>
+                </tr>
+                <tr>
+                  <td class="mono">created_by</td>
+                  <td>VARCHAR(20)</td>
+                  <td>Admin user</td>
+                </tr>
+                <tr>
+                  <td class="mono">created_at</td>
+                  <td>DATETIME DEFAULT NOW()</td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <hr>
+        <!-- STUDENT TABLE — dual PK callout -->
+        <div
+          style="font-size:13px;font-weight:700;color:var(--navy);letter-spacing:.03em;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid var(--border)">
+          ③ Student Table — Dual Identity Fields</div>
+        <div class="alert al-a" style="margin-bottom:12px">
+          <strong>Two distinct primary identifiers exist:</strong><br>
+          <strong>reg_no</strong> — assigned at registration commit as <code>BatchCode / 3-digit-seq</code> (e.g.
+          <code>040112018112026001/001</code>). This is the portal's internal registration number.<br>
+          <strong>student_id</strong> — batch-scoped shortcode: <code>BatchCode + 3-digit-seq</code> (e.g.
+          <code>040112018112026001001</code>). Used on ID cards and internal references.<br>
+          Both are UNIQUE; <code>reg_no</code> is the cross-table foreign key used in examination and result tables.
+        </div>
+        <div class="g2">
+          <div>
+            <div class="fbox">
+              <div class="flabel">reg_no (Registration Number)</div>
+              <div class="formula">BatchCode / SeqNo(3) &nbsp;→&nbsp; <span
+                  style="color:var(--teal)">040112018112026001/001</span></div>
+            </div>
+            <div class="fbox">
+              <div class="flabel">student_id (Batch-scoped ID)</div>
+              <div class="formula">BatchCode + SeqNo(3) &nbsp;→&nbsp; <span
+                  style="color:var(--green)">040112018112026001001</span></div>
+            </div>
+          </div>
+          <div class="alert al-b" style="font-size:12px">
+            <strong>Biometric fields added manually after Aadhaar verification:</strong><br>
+            <code>biometric_status</code> and <code>aadhaar_no</code> (AES-256 encrypted) are set by admin after
+            physical biometric verification at the center. No auto-verify — both fields default to pending/null until
+            toggled.<br><br>
+            <strong>Only students with biometric_status = VERIFIED can apply for examination.</strong>
+          </div>
+        </div>
+        <div class="sname" style="margin-top:10px">students</div>
+        <table class="dt">
+          <thead>
+            <tr>
+              <th>Column</th>
+              <th>Type</th>
+              <th>Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono" style="color:var(--teal);font-weight:700">reg_no</td>
+              <td>VARCHAR(35) UNIQUE NOT NULL</td>
+              <td><span class="badge bb">PK-1 (Registration)</span> BatchCode/SeqNo · assigned on import commit</td>
+            </tr>
+            <tr>
+              <td class="mono" style="color:var(--green);font-weight:700">student_id</td>
+              <td>VARCHAR(30) UNIQUE NOT NULL</td>
+              <td><span class="badge bg">PK-2 (ID Card)</span> BatchCode+SeqNo · used on ID card &amp; internal ref</td>
+            </tr>
+            <tr>
+              <td class="mono">batch_code</td>
+              <td>VARCHAR(25) FK → batches</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td class="mono">full_name</td>
+              <td>VARCHAR(100) NOT NULL</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td class="mono">dob</td>
+              <td>DATE NOT NULL</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td class="mono">gender</td>
+              <td>ENUM('M','F','O')</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td class="mono">mobile</td>
+              <td>VARCHAR(15)</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td class="mono">qualification</td>
+              <td>VARCHAR(80)</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td class="mono">reg_status</td>
+              <td>ENUM('REGISTERED','CANCELLED')</td>
+              <td>Default: REGISTERED</td>
+            </tr>
+            <tr>
+              <td class="mono">imported_at</td>
+              <td>DATETIME DEFAULT NOW()</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td class="mono" style="color:var(--amber);font-weight:600">— — Biometric fields (manual update) — —</td>
+              <td colspan="2" style="color:var(--text-light);font-style:italic">Added by admin after physical Aadhaar
+                verification at center</td>
+            </tr>
+            <tr>
+              <td class="mono">aadhaar_no</td>
+              <td>VARCHAR(255)</td>
+              <td>AES-256 encrypted · NULL until verified</td>
+            </tr>
+            <tr>
+              <td class="mono">biometric_status</td>
+              <td>ENUM('PENDING','VERIFIED','REJECTED')</td>
+              <td>Default: PENDING · admin toggle only</td>
+            </tr>
+            <tr>
+              <td class="mono">biometric_updated_at</td>
+              <td>DATETIME</td>
+              <td>Timestamp of last status change</td>
+            </tr>
+            <tr>
+              <td class="mono">biometric_updated_by</td>
+              <td>VARCHAR(20)</td>
+              <td>Admin who toggled the status</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <hr>
+        <!-- EXAMINATION TABLE -->
+        <div
+          style="font-size:13px;font-weight:700;color:var(--navy);letter-spacing:.03em;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid var(--border)">
+          ④ Examination Table</div>
+        <div class="alert al-g" style="margin-bottom:12px">
+          <strong>Who populates this table:</strong> Only students with <code>biometric_status = VERIFIED</code> can
+          apply for exam. All verified student data is imported into the examination table.<br>
+          <strong>application_number</strong> comes from the NIELIT examination form (format:
+          <code>EOIT0127082174</code>).<br>
+          <strong>exam_id</strong> is system-generated with prefix <code>EID-</code> followed by the batch_code (e.g.
+          <code>EID-040112018112026001001</code>).
+        </div>
+        <div class="g2">
+          <div>
+            <div class="fbox">
+              <div class="flabel">exam_id — System Generated</div>
+              <div class="formula">EID- + BatchCode + SeqNo(3) &nbsp;→&nbsp; <span
+                  style="color:var(--teal)">EID-040112018112026001001</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="fbox">
+              <div class="flabel">application_number — From NIELIT Exam Form</div>
+              <div class="formula">NIELIT supplied &nbsp;→&nbsp; <span style="color:var(--amber)">EOIT0127082174</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="sname" style="margin-top:10px">examination</div>
+        <table class="dt">
+          <thead>
+            <tr>
+              <th>Column</th>
+              <th>Type</th>
+              <th>Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono" style="color:var(--teal);font-weight:700">exam_id</td>
+              <td>VARCHAR(40) PK</td>
+              <td><span class="badge bb">EID-</span> + BatchCode + SeqNo · system generated</td>
+            </tr>
+            <tr>
+              <td class="mono" style="color:var(--teal);font-weight:700">reg_no</td>
+              <td>VARCHAR(35) FK → students(reg_no)</td>
+              <td>Student registration number</td>
+            </tr>
+            <tr>
+              <td class="mono" style="color:var(--amber);font-weight:600">application_number</td>
+              <td>VARCHAR(30) UNIQUE NOT NULL</td>
+              <td>From NIELIT exam form e.g. EOIT0127082174</td>
+            </tr>
+            <tr>
+              <td class="mono">batch_code</td>
+              <td>VARCHAR(25) FK → batches</td>
+              <td>Denormalised for fast batch-level queries</td>
+            </tr>
+            <tr>
+              <td class="mono">attempt_no</td>
+              <td>TINYINT DEFAULT 1</td>
+              <td>1 = first; 2+ = reappear</td>
+            </tr>
+            <tr>
+              <td class="mono">exam_applied_at</td>
+              <td>DATETIME DEFAULT NOW()</td>
+              <td>When student was added to exam list</td>
+            </tr>
+            <tr>
+              <td class="mono">applied_by</td>
+              <td>VARCHAR(20)</td>
+              <td>Admin who imported the exam list</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <hr>
+        <!-- RESULT TABLE -->
+        <div
+          style="font-size:13px;font-weight:700;color:var(--navy);letter-spacing:.03em;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid var(--border)">
+          ⑤ Result Table</div>
+        <div class="alert al-b" style="margin-bottom:12px">
+          After examination, results are uploaded from the NIELIT portal. The result table links back to the student via
+          <code>reg_no</code>, to the exam via <code>application_number</code> and <code>exam_id</code>, and carries
+          paper-wise marks plus an overall pass/fail status. <code>student_id</code> is also stored for direct ID-card
+          level lookup.
+        </div>
+        <div class="sname">result</div>
+        <table class="dt">
+          <thead>
+            <tr>
+              <th>Column</th>
+              <th>Type</th>
+              <th>Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono">result_id</td>
+              <td>INT PK AUTO_INCREMENT</td>
+              <td>Internal row key</td>
+            </tr>
+            <tr>
+              <td class="mono" style="color:var(--teal);font-weight:600">reg_no</td>
+              <td>VARCHAR(35) FK → students(reg_no)</td>
+              <td>Student Registration Number</td>
+            </tr>
+            <tr>
+              <td class="mono" style="color:var(--amber);font-weight:600">application_number</td>
+              <td>VARCHAR(30) FK → examination(application_number)</td>
+              <td>NIELIT exam form number</td>
+            </tr>
+            <tr>
+              <td class="mono" style="color:var(--teal);font-weight:600">exam_id</td>
+              <td>VARCHAR(40) FK → examination(exam_id)</td>
+              <td>EID-prefixed system exam ID</td>
+            </tr>
+            <tr>
+              <td class="mono" style="color:var(--green);font-weight:600">student_id</td>
+              <td>VARCHAR(30) FK → students(student_id)</td>
+              <td>Batch-scoped ID for ID-card lookup</td>
+            </tr>
+            <tr>
+              <td class="mono">paper_score</td>
+              <td>JSON / TEXT</td>
+              <td>Subject-wise marks e.g. {"Theory":72,"Practical":68}</td>
+            </tr>
+            <tr>
+              <td class="mono">total_marks</td>
+              <td>DECIMAL(6,2)</td>
+              <td>Computed total / aggregate score</td>
+            </tr>
+            <tr>
+              <td class="mono">result_status</td>
+              <td>ENUM('PASS','FAIL','ABSENT')</td>
+              <td>Final result status</td>
+            </tr>
+            <tr>
+              <td class="mono">attempt_no</td>
+              <td>TINYINT DEFAULT 1</td>
+              <td>Matches examination.attempt_no</td>
+            </tr>
+            <tr>
+              <td class="mono">fee_paid_by</td>
+              <td>ENUM('HQ','MOBILIZER')</td>
+              <td>PASS→HQ; FAIL/ABSENT→MOBILIZER deduction</td>
+            </tr>
+            <tr>
+              <td class="mono">uploaded_at</td>
+              <td>DATETIME DEFAULT NOW()</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td class="mono">uploaded_by</td>
+              <td>VARCHAR(20)</td>
+              <td>Admin who uploaded result</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <hr>
+        <!-- PAYMENTS + CERTS -->
+        <div
+          style="font-size:13px;font-weight:700;color:var(--navy);letter-spacing:.03em;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid var(--border)">
+          ⑥ Payment &amp; Certificate Tables — unchanged logic</div>
+        <div class="g2">
+          <div>
+            <div class="sname">payments</div>
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Type</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">payment_id</td>
+                  <td>INT PK AUTO_INCREMENT</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">payment_code</td>
+                  <td>VARCHAR(40) UNIQUE</td>
+                  <td>BatchCode/AdminCode/SeqNo or BatchCode/MobCode/SeqNo</td>
+                </tr>
+                <tr>
+                  <td class="mono">batch_code</td>
+                  <td>VARCHAR(25) FK → batches</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">voucher_type</td>
+                  <td>ENUM('NIELIT','MOBILIZER')</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">voucher_month</td>
+                  <td>DATE</td>
+                  <td>First of month</td>
+                </tr>
+                <tr>
+                  <td class="mono">passed_count</td>
+                  <td>INT DEFAULT 0</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">failed_count</td>
+                  <td>INT DEFAULT 0</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">course_fee_total</td>
+                  <td>DECIMAL(10,2)</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">reg_fee_total</td>
+                  <td>DECIMAL(10,2)</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">exam_fee_total</td>
+                  <td>DECIMAL(10,2)</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">reappear_deduction</td>
+                  <td>DECIMAL(10,2) DEFAULT 0</td>
+                  <td>Mobilizer only</td>
+                </tr>
+                <tr>
+                  <td class="mono">net_claimable</td>
+                  <td>DECIMAL(10,2)</td>
+                  <td>Final invoice amount</td>
+                </tr>
+                <tr>
+                  <td class="mono">status</td>
+                  <td>ENUM('DRAFT','APPROVED','SUBMITTED')</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">generated_by</td>
+                  <td>VARCHAR(20)</td>
+                  <td>Admin user</td>
+                </tr>
+                <tr>
+                  <td class="mono">generated_at</td>
+                  <td>DATETIME DEFAULT NOW()</td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div class="sname" style="margin-bottom:0">certificates</div>
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Type</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">cert_id</td>
+                  <td>INT PK AUTO_INCREMENT</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">cert_code</td>
+                  <td>VARCHAR(40) UNIQUE</td>
+                  <td>CERT-BatchCode/SeqNo</td>
+                </tr>
+                <tr>
+                  <td class="mono">reg_no</td>
+                  <td>VARCHAR(35) FK → students(reg_no)</td>
+                  <td>Links to student registration</td>
+                </tr>
+                <tr>
+                  <td class="mono">result_id</td>
+                  <td>INT FK → result</td>
+                  <td>Links to passing result row</td>
+                </tr>
+                <tr>
+                  <td class="mono">exam_id</td>
+                  <td>VARCHAR(40) FK → examination(exam_id)</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">student_id</td>
+                  <td>VARCHAR(30) FK → students(student_id)</td>
+                  <td>Batch-scoped ID on certificate</td>
+                </tr>
+                <tr>
+                  <td class="mono">issued_date</td>
+                  <td>DATE NOT NULL</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td class="mono">issued_by</td>
+                  <td>VARCHAR(20)</td>
+                  <td>Admin who issued</td>
+                </tr>
+                <tr>
+                  <td class="mono">is_active</td>
+                  <td>INT(2) DEFAULT 1</td>
+                  <td>0 = revoked</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:18px">
+          <div class="card-title">ER Relationship Summary</div>
+          <div class="code-block">
+            <span class="cmt">-- Master table relationships (from exam_portal.sql)</span>
+            mob_addr ──(1:1)──&gt; mobilizer ──(1:N)──&gt; mobilizer_status
+            ──(1:N)──&gt; mobilizer_course_master ──(N:1)──&gt; course_master
+            district_master ──(1:N)──&gt; mobilizer (via mob_addr.dist_code)
+
+            <span class="cmt">-- Operational table relationships (extended schema)</span>
+            mobilizer ──(1:N)──&gt; centers ──(1:N)──&gt; batches ──(1:N)──&gt; students
+            district_master ──(1:N)──&gt; centers
+            course_master ──(1:N)──&gt; batches
+
+            <span class="cmt">-- Student lifecycle (new logic)</span>
+            students (reg_no, student_id — dual keys)
+            ──(1:1 on reg_no)──&gt; examination (reg_no + application_number + exam_id)
+            ──(1:N on reg_no)──&gt; result (reg_no + application_number + exam_id + student_id)
+            ──(1:1 on result_id PASS only)──&gt; certificates
+            batches ──(1:N)──&gt; payments
+
+            <span class="cmt">-- Key rule: reg_no = cross-table FK · student_id = ID-card lookup key</span>
+            <span class="cmt">-- examination populated only for biometric_status = VERIFIED students</span>
+            <span class="cmt">-- result uploaded from NIELIT portal after exam; triggers certificate on PASS</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAYMENT -->
+      <section id="payment" class="section">
+        <div class="pt">Payment Logic</div>
+        <div class="ps">Fee calculation rules — NIELIT HQ claim and Mobilizer vouchers with SQL reference queries</div>
+
+        <!-- RULE SUMMARY BOX -->
+        <div class="card" style="border:2px solid var(--navy);background:rgba(15,35,64,.04)">
+          <div class="card-title" style="font-size:15px"><span class="icon"
+              style="background:var(--navy);color:white">📌</span>Consolidated Payment Rules — Quick Reference</div>
+          <div class="g2" style="gap:20px">
+            <div>
+              <div
+                style="font-size:12px;font-weight:700;color:var(--navy);letter-spacing:.05em;margin-bottom:8px;text-transform:uppercase">
+                NIELIT Kolkata → HQ Claim</div>
+              <ul style="font-size:12.5px;color:var(--text-mid);list-style:none;line-height:2.1">
+                <li>✦ <strong>PASS (1st attempt)</strong>: 100% (Dur×₹52.5) + Reg Fee (once) + Exam Fee — all from HQ
+                </li>
+                <li>✦ <strong>FAIL / Absent (1st attempt)</strong>: 30% (Dur×₹52.5) + Reg Fee (once) — Exam Fee claimed
+                  from <em>Mobilizer</em></li>
+                <li>✦ <strong>Reappear PASS</strong>: remaining 70% (Dur×₹52.5) + Exam Fee — both from HQ; cumulative
+                  course fee = 100%</li>
+                <li>✦ <strong>Reappear FAIL / Absent</strong>: ₹0 course fee (30% already settled, HQ gives no more) —
+                  Exam Fee claimed from <em>Mobilizer</em></li>
+                <li>✦ HQ course fee is paid <strong>once in total</strong>: 30% on 1st fail + 70% on reappear pass =
+                  100%</li>
+                <li>✦ <strong>Exam Fee from HQ only when candidate PASSES</strong> (any attempt). Exam Fee from
+                  Mobilizer when FAIL/Absent (any attempt)</li>
+                <li>✦ Reg Fee is a <strong>one-time charge</strong> (first attempt only, never repeated)</li>
+              </ul>
+            </div>
+            <div>
+              <div
+                style="font-size:12px;font-weight:700;color:var(--teal);letter-spacing:.05em;margin-bottom:8px;text-transform:uppercase">
+                Mobilizer Claim</div>
+              <ul style="font-size:12.5px;color:var(--text-mid);list-style:none;line-height:2.1">
+                <li>✦ <strong>PASS (any attempt)</strong>: Duration × ₹20 (Reg included) — <strong>no exam
+                    deduction</strong>; HQ pays exam fee on pass</li>
+                <li>✦ <strong>FAIL / Absent (any attempt, including reappear)</strong>: Course claim = ₹0; Exam Fee
+                  <strong>deducted</strong> from total voucher
+                </li>
+                <li>✦ Exam fee deduction applies to: 1st attempt FAIL/Absent + every subsequent FAIL/Absent reappear
+                  attempt</li>
+                <li>✦ <strong>Reappear PASS</strong>: Dur×₹20 claimable — no exam deduction (HQ pays exam fee since
+                  candidate passed)</li>
+                <li>✦ Net voucher = Σ (Dur×₹20 for all PASSED) − Σ (Exam Fees for all FAIL/Absent attempts only)</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- NIELIT CLAIM -->
+        <div class="card">
+          <div class="card-title"><span class="icon" style="background:rgba(15,35,64,.1)">🏛️</span>NIELIT Kolkata →
+            NIELIT HQ Claim</div>
+
+          <div class="fbox">
+            <div class="flabel">NIELIT HQ Claim — PASSED (1st attempt)</div>
+            <div class="formula">HQ_Claim = (Duration_hrs × ₹52.5 × 100%) + Reg_Fee (one-time) + Exam_Fee<br>
+              → Exam Fee paid by HQ because candidate passed</div>
+          </div>
+
+          <div class="fbox" style="margin-top:8px">
+            <div class="flabel">NIELIT HQ Claim — FAILED or Absent (1st attempt)</div>
+            <div class="formula">HQ_Claim = (Duration_hrs × ₹52.5 × 30%) + Reg_Fee (one-time)<br>
+              → No Exam Fee from HQ on failure — Exam Fee is recovered from Mobilizer</div>
+          </div>
+
+          <div class="fbox" style="margin-top:8px">
+            <div class="flabel">NIELIT HQ Claim — Reappear PASSED (2nd+ attempt)</div>
+            <div class="formula">HQ_Claim = (Duration_hrs × ₹52.5 × 70%) + Exam_Fee<br>
+              → Remaining 70% course fee (30% already claimed on 1st fail) + Exam Fee paid by HQ on pass<br>
+              → Cumulative course fee now = 100%. Reg Fee NOT repeated.</div>
+          </div>
+
+          <div class="fbox" style="margin-top:8px">
+            <div class="flabel">NIELIT HQ Claim — Reappear FAILED or Absent (2nd+ attempt)</div>
+            <div class="formula">HQ_Claim = ₹0 course fee (30% already claimed on 1st fail; HQ gives no more course
+              fee)<br>
+              → No Exam Fee from HQ — Exam Fee recovered from Mobilizer</div>
+          </div>
+
+          <div class="g2" style="margin-top:14px">
+            <div class="alert al-g">
+              <strong>PASSED — 1st Attempt:</strong><br>
+              100% course (Dur × ₹52.5) + Reg Fee (once) + Exam Fee<br>
+              <em>Exam Fee source: HQ (candidate passed)</em>
+            </div>
+            <div class="alert al-a">
+              <strong>FAILED / Absent — 1st Attempt:</strong><br>
+              30% course (Dur × ₹52.5) + Reg Fee (once)<br>
+              <em>Exam Fee source: Mobilizer (deducted from their voucher)</em>
+            </div>
+            <div class="alert al-g">
+              <strong>Reappear PASSED (2nd+ attempt):</strong><br>
+              70% course (Dur × ₹52.5 × 0.70) + Exam Fee<br>
+              <em>Exam Fee source: HQ (candidate passed) · Reg Fee not repeated</em>
+            </div>
+            <div class="alert al-r">
+              <strong>Reappear FAILED / Absent (2nd+ attempt):</strong><br>
+              ₹0 course fee — 30% already claimed, HQ contributes no more<br>
+              <em>Exam Fee source: Mobilizer (deducted from their voucher)</em>
+            </div>
+          </div>
+
+          <div class="alert al-b" style="margin-top:12px">
+            <strong>Core Rules:</strong> (1) HQ pays total course fee ONCE per candidate — 30% on 1st fail + 70% on
+            reappear pass = 100%. If reappear also fails, the 30% already paid is all HQ ever contributes. (2) Exam Fee
+            comes from HQ only when the candidate PASSES (any attempt). When FAIL/Absent (any attempt), Exam Fee is
+            deducted from the Mobilizer's total voucher. (3) Reg Fee is one-time — first attempt only.
+          </div>
+
+          <div class="code-block" style="margin-top:14px">
+            <span class="cmt">-- NIELIT HQ voucher: 4-scenario logic (updated for new schema)</span>
+            <span class="cmt">-- 1st PASS : 100% course + Reg(once) + Exam Fee (HQ pays exam on PASS)</span>
+            <span class="cmt">-- 1st FAIL : 30% course + Reg(once) (Exam Fee from Mobilizer)</span>
+            <span class="cmt">-- Reappear PASS: 70% course + Exam Fee (HQ pays exam on PASS)</span>
+            <span class="cmt">-- Reappear FAIL: 0 course (Exam Fee from Mobilizer)</span>
+            <span class="kw">SELECT</span>
+            s.reg_no, s.full_name,
+            c.course_name, c.duration,
+            r.result_status, r.attempt_no,
+
+            <span class="cmt">-- Course fee from HQ</span>
+            <span class="kw">CASE</span>
+            <span class="kw">WHEN</span> r.result_status = <span class="str">'PASS'</span> <span class="kw">AND</span>
+            r.attempt_no = 1
+            <span class="kw">THEN</span> ROUND(c.duration * 52.5, 2) <span class="cmt">-- 100%</span>
+            <span class="kw">WHEN</span> r.result_status = <span class="str">'PASS'</span> <span class="kw">AND</span>
+            r.attempt_no &gt; 1
+            <span class="kw">THEN</span> ROUND(c.duration * 52.5 * 0.70, 2) <span class="cmt">-- 70% (30% already
+              claimed on 1st fail)</span>
+            <span class="kw">WHEN</span> r.result_status &lt;&gt; <span class="str">'PASS'</span> <span
+              class="kw">AND</span> r.attempt_no = 1
+            <span class="kw">THEN</span> ROUND(c.duration * 52.5 * 0.30, 2) <span class="cmt">-- 30% on 1st fail</span>
+            <span class="kw">ELSE</span> 0.00 <span class="cmt">-- reappear FAIL: 30% already claimed, HQ gives 0
+              more</span>
+            <span class="kw">END AS</span> course_fee_hq,
+
+            <span class="cmt">-- Reg Fee: one-time, first attempt only (from course_master fee rules)</span>
+            <span class="kw">IF</span>(r.attempt_no = 1,
+            <span class="kw">IF</span>(c.duration &gt; 300, 200.00, 100.00), 0.00) <span class="kw">AS</span>
+            reg_fee_hq,
+
+            <span class="cmt">-- Exam Fee from HQ: ONLY when candidate PASSES (any attempt)</span>
+            <span class="kw">IF</span>(r.result_status = <span class="str">'PASS'</span>,
+            <span class="kw">IF</span>(c.duration &gt; 300, 1300.00, 800.00), 0.00) <span class="kw">AS</span>
+            exam_fee_hq,
+
+            <span class="cmt">-- Exam Fee from Mobilizer: when candidate FAILS/ABSENT — deducted from mob voucher</span>
+            <span class="kw">IF</span>(r.result_status &lt;&gt; <span class="str">'PASS'</span>,
+            <span class="kw">IF</span>(c.duration &gt; 300, 1300.00, 800.00), 0.00) <span class="kw">AS</span>
+            exam_fee_from_mobilizer
+
+            <span class="kw">FROM</span> students s
+            <span class="kw">JOIN</span> batches b <span class="kw">ON</span> s.batch_code = b.batch_code
+            <span class="kw">JOIN</span> course_master c <span class="kw">ON</span> b.course_code = c.course_code
+            <span class="kw">JOIN</span> examination e <span class="kw">ON</span> e.reg_no = s.reg_no
+            <span class="kw">JOIN</span> result r <span class="kw">ON</span> r.application_number = e.application_number
+            <span class="kw">WHERE</span> s.biometric_status = <span class="str">'VERIFIED'</span>
+            <span class="kw">AND</span> b.batch_code = ?
+            <span class="kw">AND</span> b.batch_month = ?
+            <span class="kw">ORDER BY</span> s.reg_no, r.attempt_no;
+          </div>
+        </div>
+
+        <!-- MOBILIZER CLAIM -->
+        <div class="card">
+          <div class="card-title"><span class="icon" style="background:rgba(10,126,164,.1)">👤</span>Mobilizer Claim
+            Formula</div>
+
+          <div class="fbox">
+            <div class="flabel">Mobilizer Claim — PASSED (any attempt — 1st or Reappear)</div>
+            <div class="formula">Mob_Claim = Duration_hrs × ₹20 (Reg Fee included) — no exam fee deduction<br>
+              → Candidate passed → HQ pays exam fee → Mobilizer has no exam burden</div>
+          </div>
+
+          <div class="fbox" style="margin-top:8px">
+            <div class="flabel">Mobilizer Claim — FAILED / Absent (1st attempt OR Reappear attempt)</div>
+            <div class="formula">Course Claim = ₹0<br>
+              Exam Fee → deducted from mobilizer's total voucher (NIELIT Kolkata recovers exam fee from mobilizer)</div>
+          </div>
+
+          <div class="g2" style="margin-top:14px">
+            <div class="alert al-g">
+              <strong>PASSED — 1st or Reappear attempt:</strong><br>
+              Claim = Duration × ₹20 (Reg included)<br>
+              No exam deduction — HQ pays exam fee on pass<br>
+              Net = Duration × ₹20 (full, no reduction)
+            </div>
+            <div class="alert al-r">
+              <strong>FAILED / Absent — 1st or any Reappear:</strong><br>
+              Course claim = ₹0<br>
+              Exam Fee deducted from total voucher<br>
+              Net contribution = −Exam_Fee
+            </div>
+          </div>
+
+          <div class="alert al-b" style="margin-top:12px">
+            <strong>Mobilizer Net Voucher Formula:</strong><br>
+            Net Claimable = Σ (Duration × ₹20 for every PASSED candidate)<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;−
+            Σ (Exam Fee for every FAILED / Absent result — 1st attempt or reappear)<br>
+            When a candidate passes (even on reappear), the mobilizer earns Dur×₹20 and pays no exam fee — HQ covers it.
+            Only FAIL/Absent results trigger exam fee deduction from the mobilizer.
+          </div>
+
+          <div class="code-block" style="margin-top:14px">
+            <span class="cmt">-- Mobilizer voucher: updated for new schema</span>
+            <span class="cmt">-- PASS (any attempt): course fee claimable, NO exam deduction (HQ pays exam)</span>
+            <span class="cmt">-- FAIL/Absent (any attempt): course = 0, exam fee deducted from mobilizer total</span>
+            <span class="kw">SELECT</span>
+            b.mobcode,
+
+            <span class="cmt">-- Counts</span>
+            <span class="fn">COUNT</span>(<span class="kw">DISTINCT CASE WHEN</span> r.result_status = <span
+              class="str">'PASS'</span>
+            <span class="kw">THEN</span> s.reg_no <span class="kw">END</span>) AS passed_students,
+            <span class="fn">COUNT</span>(<span class="kw">DISTINCT CASE WHEN</span> r.result_status &lt;&gt; <span
+              class="str">'PASS'</span>
+            <span class="kw">THEN</span> r.result_id <span class="kw">END</span>) AS failed_absent_attempts,
+
+            <span class="cmt">-- Course fee: Dur×20 for every PASSED attempt (1st or reappear)</span>
+            <span class="fn">SUM</span>(<span class="kw">CASE WHEN</span> r.result_status = <span
+              class="str">'PASS'</span>
+            <span class="kw">THEN</span> c.duration * 20
+            <span class="kw">ELSE</span> 0.00 <span class="kw">END</span>) AS gross_course_fee_claim,
+
+            <span class="cmt">-- Exam fee deduction: ONLY for FAIL/Absent (HQ pays exam on PASS — no deduction)</span>
+            <span class="fn">SUM</span>(<span class="kw">CASE WHEN</span> r.result_status &lt;&gt; <span
+              class="str">'PASS'</span>
+            <span class="kw">THEN</span> <span class="kw">IF</span>(c.duration &gt; 300, 1300.00, 800.00)
+            <span class="kw">ELSE</span> 0.00 <span class="kw">END</span>) AS exam_fee_deduction,
+
+            <span class="cmt">-- Net claimable</span>
+            <span class="fn">SUM</span>(<span class="kw">CASE WHEN</span> r.result_status = <span
+              class="str">'PASS'</span>
+            <span class="kw">THEN</span> c.duration * 20 <span class="kw">ELSE</span> 0.00 <span class="kw">END</span>)
+            - <span class="fn">SUM</span>(<span class="kw">CASE WHEN</span> r.result_status &lt;&gt; <span
+              class="str">'PASS'</span>
+            <span class="kw">THEN</span> <span class="kw">IF</span>(c.duration &gt; 300, 1300.00, 800.00) <span
+              class="kw">ELSE</span> 0.00 <span class="kw">END</span>)
+            AS net_mob_claimable
+
+            <span class="kw">FROM</span> batches b
+            <span class="kw">JOIN</span> course_master c <span class="kw">ON</span> b.course_code = c.course_code
+            <span class="kw">JOIN</span> students s <span class="kw">ON</span> s.batch_code = b.batch_code
+            <span class="kw">JOIN</span> examination e <span class="kw">ON</span> e.reg_no = s.reg_no
+            <span class="kw">JOIN</span> result r <span class="kw">ON</span> r.application_number = e.application_number
+            <span class="kw">WHERE</span> s.biometric_status = <span class="str">'VERIFIED'</span>
+            <span class="kw">AND</span> b.mobcode = ?
+            <span class="kw">AND</span> b.batch_month = ?
+            <span class="kw">GROUP BY</span> b.mobcode;
+          </div>
+        </div>
+
+        <!-- FEE REFERENCE TABLE -->
+        <div class="card">
+          <div class="card-title">Fee Scenario Matrix — All Cases with Corrected Logic</div>
+          <div style="overflow-x:auto">
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>Attempt</th>
+                  <th>Result</th>
+                  <th>Reg Fee (≤300h / &gt;300h)</th>
+                  <th>Exam Fee Who Pays</th>
+                  <th>NIELIT Kol Claim — Course Fee</th>
+                  <th>NIELIT HQ Total</th>
+                  <th>Mobilizer Course Claim</th>
+                  <th>Mobilizer Exam Deduction</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style="background:rgba(26,122,74,.04)">
+                  <td>1st attempt</td>
+                  <td><span class="badge bg">PASS</span></td>
+                  <td class="mono">₹100 / ₹200 — HQ</td>
+                  <td><strong style="color:var(--green)">HQ pays</strong></td>
+                  <td class="mono" style="color:var(--green)">100% (Dur × ₹52.5)</td>
+                  <td class="mono" style="color:var(--green)">100% Course + Reg(once) + Exam</td>
+                  <td class="mono" style="color:var(--green)">Dur × ₹20 (Reg incl.)</td>
+                  <td class="mono" style="color:var(--green)">₹0 — no deduction (HQ paid exam)</td>
+                </tr>
+                <tr style="background:rgba(212,134,10,.04)">
+                  <td>1st attempt</td>
+                  <td><span class="badge ba">FAIL / Absent</span></td>
+                  <td class="mono">₹100 / ₹200 — HQ</td>
+                  <td><strong style="color:var(--red)">Mobilizer pays</strong></td>
+                  <td class="mono" style="color:var(--amber)">30% (Dur × ₹52.5 × 0.30)</td>
+                  <td class="mono" style="color:var(--amber)">30% Course + Reg(once) — no Exam from HQ</td>
+                  <td class="mono" style="color:var(--red)">₹0 — no course claim</td>
+                  <td class="mono" style="color:var(--red)">−Exam Fee deducted from voucher</td>
+                </tr>
+                <tr style="background:rgba(26,122,74,.04)">
+                  <td>Reappear (2nd+)</td>
+                  <td><span class="badge bg">PASS</span></td>
+                  <td class="mono">₹0 — not repeated</td>
+                  <td><strong style="color:var(--green)">HQ pays</strong></td>
+                  <td class="mono" style="color:var(--green)">70% (Dur × ₹52.5 × 0.70)<br><small>30% already claimed on
+                      1st fail<br>Cumulative = 100%</small></td>
+                  <td class="mono" style="color:var(--green)">70% Course + Exam — no Reg</td>
+                  <td class="mono" style="color:var(--green)">Dur × ₹20 (claimable on pass)</td>
+                  <td class="mono" style="color:var(--green)">₹0 — no deduction (HQ paid exam)</td>
+                </tr>
+                <tr style="background:rgba(181,42,42,.04)">
+                  <td>Reappear (2nd+)</td>
+                  <td><span class="badge br">FAIL / Absent</span></td>
+                  <td class="mono">₹0 — not repeated</td>
+                  <td><strong style="color:var(--red)">Mobilizer pays</strong></td>
+                  <td class="mono" style="color:var(--red)">₹0 — 30% already claimed on 1st fail; HQ gives no more</td>
+                  <td class="mono" style="color:var(--red)">₹0 course + ₹0 Reg + ₹0 Exam from HQ</td>
+                  <td class="mono" style="color:var(--red)">₹0 — no course claim</td>
+                  <td class="mono" style="color:var(--red)">−Exam Fee deducted from voucher</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="g2" style="margin-top:16px">
+            <div class="fbox">
+              <div class="flabel">Example A — 240 hrs (≤300 hrs) · 1st attempt · PASS</div>
+              <div class="formula">NIELIT HQ = (240×52.5×100%) + ₹100 + ₹800 = <span
+                  style="color:var(--green)">₹13,500</span><br>
+                Mobilizer = 240×₹20 = <span style="color:var(--green)">₹4,800</span> · no exam deduction (HQ paid exam
+                fee)</div>
+            </div>
+            <div class="fbox">
+              <div class="flabel">Example B — 240 hrs (≤300 hrs) · 1st attempt · FAIL / Absent</div>
+              <div class="formula">NIELIT HQ = (240×52.5×30%) + ₹100 = <span style="color:var(--amber)">₹3,880</span>
+                (Exam Fee from Mobilizer, not HQ)<br>
+                Mobilizer = ₹0 course <span style="color:var(--red)">− ₹800 exam fee</span> deducted from voucher total
+              </div>
+            </div>
+            <div class="fbox">
+              <div class="flabel">Example C — 240 hrs (≤300 hrs) · Reappear 2nd attempt · PASS</div>
+              <div class="formula">NIELIT HQ = (240×52.5×70%) + ₹800 = <span style="color:var(--green)">₹9,620</span>
+                (70% remaining + Exam from HQ; no Reg)<br>
+                Mobilizer = 240×₹20 = <span style="color:var(--green)">₹4,800</span> · no exam deduction (HQ paid exam —
+                candidate passed)<br>
+                <small style="color:var(--text-light)">Total course fee from HQ = ₹3,880 (1st fail) + ₹8,820 (70%) =
+                  ₹12,600 = 100% (240×52.5)</small>
+              </div>
+            </div>
+            <div class="fbox">
+              <div class="flabel">Example D — 480 hrs (&gt;300 hrs) · Reappear 2nd attempt · FAIL / Absent</div>
+              <div class="formula">NIELIT HQ = <span style="color:var(--red)">₹0</span> course (30% = ₹7,560 already
+                claimed on 1st fail; HQ gives no more)<br>
+                Mobilizer = ₹0 course <span style="color:var(--red)">− ₹800 exam fee</span> deducted from voucher total
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- API -->
+
+
+      <!-- DASHBOARD -->
+      <section id="dashboard" class="section">
+        <div class="pt">Dashboard &amp; Reporting Design</div>
+        <div class="ps">Admin dashboard layout, report types, and React component structure</div>
+
+        <div class="card">
+          <div class="card-title">Admin Dashboard — Key Stat Tiles (Monthly Snapshot)</div>
+          <div class="g3" style="margin-bottom:16px">
+            <div class="tile">
+              <div class="tnum" style="color:var(--teal)">—</div>
+              <div class="tlabel">Students Registered (Month)</div>
+            </div>
+            <div class="tile">
+              <div class="tnum" style="color:var(--amber)">—</div>
+              <div class="tlabel">Exam Appeared (Verified)</div>
+            </div>
+            <div class="tile">
+              <div class="tnum" style="color:var(--green)">—</div>
+              <div class="tlabel">Passed This Month</div>
+            </div>
+            <div class="tile">
+              <div class="tnum" style="color:var(--red)">—</div>
+              <div class="tlabel">Failed / Reappear Pending</div>
+            </div>
+            <div class="tile">
+              <div class="tnum" style="color:var(--navy)">₹—</div>
+              <div class="tlabel">NIELIT HQ Claim (Net)</div>
+            </div>
+            <div class="tile">
+              <div class="tnum" style="color:var(--teal)">₹—</div>
+              <div class="tlabel">Total Mobilizer Payout</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Complete Report Matrix</div>
+          <table class="dt">
+            <thead>
+              <tr>
+                <th>Report Name</th>
+                <th>Dimension / Filter</th>
+                <th>Period</th>
+                <th>Output Format</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Student Registration Report</td>
+                <td>Batch / Mobilizer / District</td>
+                <td>Monthly</td>
+                <td>Table + Excel download</td>
+              </tr>
+              <tr>
+                <td>Exam Appeared Report</td>
+                <td>Batch / Course</td>
+                <td>Monthly</td>
+                <td>Table + Excel</td>
+              </tr>
+              <tr>
+                <td>Pass / Fail Summary</td>
+                <td>Batch / Mobilizer / District</td>
+                <td>Monthly</td>
+                <td>Table + PDF</td>
+              </tr>
+              <tr>
+                <td>NIELIT HQ Payment Voucher</td>
+                <td>Batch / Month</td>
+                <td>Monthly</td>
+                <td>PDF Invoice (branded)</td>
+              </tr>
+              <tr>
+                <td>Mobilizer Payment Voucher</td>
+                <td>Batch / Mobilizer / Month</td>
+                <td>Monthly</td>
+                <td>PDF Invoice (branded)</td>
+              </tr>
+              <tr>
+                <td>Reappear Fee Adjustment Ledger</td>
+                <td>Mobilizer (running total)</td>
+                <td>Running / Monthly</td>
+                <td>Table + Excel</td>
+              </tr>
+              <tr>
+                <td>Certificate Register</td>
+                <td>Batch / Course</td>
+                <td>Running</td>
+                <td>Table + PDF list</td>
+              </tr>
+              <tr>
+                <td>Annual Progress Report</td>
+                <td>All Districts / All Courses</td>
+                <td>Yearly (Calendar)</td>
+                <td>Charts + Excel</td>
+              </tr>
+              <tr>
+                <td>Financial Year Report</td>
+                <td>NIELIT + Mobilizer combined</td>
+                <td>Apr–Mar</td>
+                <td>Excel + PDF summary</td>
+              </tr>
+              <tr>
+                <td>District-wise Comparison Chart</td>
+                <td>23 WB districts</td>
+                <td>Yearly</td>
+                <td>Bar Chart + Excel</td>
+              </tr>
+              <tr>
+                <td>Mobilizer Performance Report</td>
+                <td>All 3 mobilizers (comparative)</td>
+                <td>Monthly / Yearly</td>
+                <td>Line Chart + Table</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+
+      </section>
+
+
+
+    </main>
+  </div>
+
+  <script>
+    const SECTIONS = ['overview', 'codeformat', 'modules', 'database', 'payment', 'api', 'dashboard', 'tech'];
+    function go(id, navBtn, sidebarItem) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      const sec = document.getElementById(id);
+      if (sec) sec.classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.si').forEach(i => i.classList.remove('active'));
+      const idx = SECTIONS.indexOf(id);
+      const navBtns = document.querySelectorAll('.nav-btn');
+      if (navBtns[idx]) navBtns[idx].classList.add('active');
+      const sis = document.querySelectorAll('.si');
+      if (sis[idx]) sis[idx].classList.add('active');
+      window.scrollTo(0, 0);
+    }
+  </script>
+</body>
+
+</html>

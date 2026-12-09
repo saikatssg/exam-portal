@@ -1,0 +1,11 @@
+others/vendor/
+others/uploads/*
+.env
+uploads/*
+!uploads/.htaccess
+!uploads/.gitkeep
+media/*.mp4
+logs/
+*.log
+.DS_Store
+Thumbs.db

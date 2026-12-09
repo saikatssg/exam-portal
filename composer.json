@@ -1,0 +1,26 @@
+{
+    "name": "nielit-kolkata/exam-portal",
+    "description": "NIELIT Kolkata Student Exam Portal - West Bengal District Operations",
+    "type": "project",
+    "require": {
+        "php": ">=8.1",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-openssl": "*",
+        "ext-mbstring": "*",
+        "ext-zip": "*",
+        "ext-gd": "*",
+        "phpoffice/phpspreadsheet": "^2.1",
+        "dompdf/dompdf": "^3.0"
+    },
+    "autoload": {
+        "classmap": [
+            "php/services/"
+        ]
+    },
+    "config": {
+        "vendor-dir": "others/vendor",
+        "optimize-autoloader": true,
+        "sort-packages": true
+    }
+}
