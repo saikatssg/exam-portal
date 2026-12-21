@@ -44,8 +44,8 @@ $batches = BatchService::listBatches($_GET['mobcode'] ?? null, [
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
-        <h3 class="mb-0 fw-bold" style="color:#0F2340">M1 · Batch Code Generation</h3>
-        <div class="text-muted small">Format: MobCode(2) + DistCode(2) + CourseCode(3) + MMYYYY(6) + "/" + SeqNo(2)</div>
+        <h3 class="mb-0 fw-bold" style="color:#0F2340">Batch Creation Portal</h3>
+        
     </div>
 </div>
 
@@ -57,10 +57,10 @@ $batches = BatchService::listBatches($_GET['mobcode'] ?? null, [
     </div>
     <div class="d-flex gap-2">
         <button type="button" class="btn btn-sm btn-outline-success" id="copyBatchBtn">
-            <i class="bi bi-clipboard"></i> Copy Code
+            <i class="fa-light fa-copy me-1"></i> Copy Code
         </button>
         <a href="?slip=<?= urlencode($lastBatchCode) ?>" class="btn btn-sm btn-danger">
-            <i class="bi bi-file-pdf"></i> Download Batch Slip
+            <i class="fa-light fa-file-pdf me-1"></i> Download Batch Slip
         </a>
     </div>
 </div>
@@ -86,7 +86,7 @@ $batches = BatchService::listBatches($_GET['mobcode'] ?? null, [
             <div class="col-md-4">
                 <label class="form-label small fw-semibold">2. District (WB)</label>
                 <select name="dist_code" id="distSelect" class="form-select form-select-sm" required>
-                    <option value="">Select District...</option>
+                    <option value="">Select Mobilizer first...</option>
                     <?php foreach ($lookups['districts'] as $d): ?>
                         <option value="<?= e($d['dist_code']) ?>"><?= e($d['dist_code'] . ' — ' . $d['district_name']) ?></option>
                     <?php endforeach; ?>
@@ -104,15 +104,34 @@ $batches = BatchService::listBatches($_GET['mobcode'] ?? null, [
                 </select>
             </div>
             <div class="col-md-4">
-                <label class="form-label small fw-semibold">4. Start Date</label>
-                <input type="date" name="start_date" class="form-control form-control-sm" required>
+                <label class="form-label small fw-semibold">4. Course Month</label>
+                <select name="course_month" id="courseMonthSelect" class="form-select form-select-sm" required>
+                    <option value="">Select Course Month...</option>
+                    <option value="1">January</option>
+                    <option value="2">February</option>
+                    <option value="3">March</option>
+                    <option value="4">April</option>
+                    <option value="5">May</option>
+                    <option value="6">June</option>
+                    <option value="7">July</option>
+                    <option value="8">August</option>
+                    <option value="9">September</option>
+                    <option value="10">October</option>
+                    <option value="11">November</option>
+                    <option value="12">December</option>
+                </select>
             </div>
             <div class="col-md-4">
-                <label class="form-label small fw-semibold">5. End Date</label>
+                <label class="form-label small fw-semibold">5. Start Date</label>
+                <input type="date" name="start_date" id="startDateInput" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">6. End Date</label>
                 <input type="date" name="end_date" class="form-control form-control-sm" required>
             </div>
-            <div class="col-md-4 d-flex align-items-end">
-                <button type="submit" class="btn btn-navy btn-sm w-100">Generate Batch Code</button>
+            <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
+                
+                <button type="submit" class="btn btn-success btn-sm px-5 py-3">Generate Batch Code</button>
             </div>
         </form>
     </div>
@@ -144,7 +163,10 @@ $batches = BatchService::listBatches($_GET['mobcode'] ?? null, [
                             <td><?= e($b['mobilizer_name']) ?> <span class="badge bg-light text-dark"><?= e($b['mobcode']) ?></span></td>
                             <td><?= e($b['district_name']) ?></td>
                             <td><?= e($b['course_name']) ?> <span class="badge bg-secondary"><?= e((string) $b['duration']) ?>h</span></td>
-                            <td class="small"><?= e($b['start_date']) ?> → <?= e($b['end_date']) ?></td>
+                            <td class="small">
+                                <span class="badge bg-light text-dark border me-1"><?= e(date('M Y', strtotime($b['batch_month']))) ?></span>
+                                <?= e($b['start_date']) ?> → <?= e($b['end_date']) ?>
+                            </td>
                             <td><?= e((string) $b['student_count']) ?> <span class="badge bg-success"><?= e((string) $b['verified_count']) ?> verified</span></td>
                             <td><span class="badge bg-<?= $b['status'] === 'ACTIVE' ? 'success' : 'secondary' ?>"><?= e($b['status']) ?></span></td>
                             <td class="text-nowrap">
@@ -168,20 +190,70 @@ $batches = BatchService::listBatches($_GET['mobcode'] ?? null, [
 <?php require __DIR__ . '/../partials/layout_bottom.php'; ?>
 <script>
 (function() {
+    const mobDistricts = <?= json_encode($lookups['authorized_districts'], JSON_HEX_TAG | JSON_HEX_AMP) ?>;
     const authCourses = <?= json_encode($lookups['authorized_courses'], JSON_HEX_TAG | JSON_HEX_AMP) ?>;
     const mobSelect = document.getElementById('mobSelect');
+    const distSelect = document.getElementById('distSelect');
     const courseSelect = document.getElementById('courseSelect');
+    const monthSelect = document.getElementById('courseMonthSelect');
+    const startDateInput = document.getElementById('startDateInput');
+    const previewEl = document.getElementById('batchPreviewText');
 
-    if (mobSelect && courseSelect) {
-        mobSelect.addEventListener('change', () => {
-            const allowed = authCourses[mobSelect.value] || [];
+    function updateBatchPreview() {
+        if (!previewEl) return;
+        const m = (mobSelect && mobSelect.value) ? mobSelect.value.padStart(2, '0') : 'MM';
+        const d = (distSelect && distSelect.value) ? distSelect.value.padStart(2, '0') : 'DD';
+        const c = (courseSelect && courseSelect.value) ? courseSelect.value.padStart(3, '0') : 'CCC';
+        const mo = (monthSelect && monthSelect.value) ? monthSelect.value.padStart(2, '0') : 'MM';
+        const yr = (startDateInput && startDateInput.value && startDateInput.value.length >= 4)
+            ? startDateInput.value.slice(0, 4)
+            : '<?= e(date('Y')) ?>';
+        previewEl.textContent = m + d + c + mo + yr + 'XX';
+    }
+
+    function applyMobilizerFilters() {
+        const mob = mobSelect ? mobSelect.value : '';
+
+        if (distSelect) {
+            const allowedDists = mob ? (mobDistricts[mob] || []) : [];
+            const placeholder = distSelect.options[0];
+            if (placeholder) {
+                placeholder.textContent = mob ? 'Select District...' : 'Select Mobilizer first...';
+            }
+            Array.from(distSelect.options).forEach((opt) => {
+                if (!opt.value) return;
+                const show = mob !== '' && allowedDists.includes(opt.value);
+                opt.hidden = !show;
+                opt.disabled = !show;
+            });
+            if (mob !== '' && allowedDists.length === 1) {
+                distSelect.value = allowedDists[0];
+            } else if (distSelect.selectedOptions[0]?.hidden || mob === '') {
+                distSelect.value = '';
+            }
+        }
+
+        if (courseSelect) {
+            const allowedCourses = mob ? (authCourses[mob] || []) : [];
             Array.from(courseSelect.options).forEach((opt) => {
                 if (!opt.value) return;
-                opt.hidden = mobSelect.value !== '' && !allowed.includes(opt.value);
+                const show = mob === '' || allowedCourses.includes(opt.value);
+                opt.hidden = !show;
+                opt.disabled = !show;
             });
             if (courseSelect.selectedOptions[0]?.hidden) courseSelect.value = '';
-        });
+        }
+
+        updateBatchPreview();
     }
+
+    if (mobSelect) {
+        mobSelect.addEventListener('change', applyMobilizerFilters);
+        applyMobilizerFilters();
+    }
+    [distSelect, courseSelect, monthSelect, startDateInput].forEach((el) => {
+        if (el) el.addEventListener('change', updateBatchPreview);
+    });
 
     const copyBtn = document.getElementById('copyBatchBtn');
     const codeEl = document.getElementById('generatedBatchCode');

@@ -81,4 +81,67 @@ class BiometricService
             throw $e;
         }
     }
+
+    /**
+     * Bulk update biometric status for selected student checkboxes inside a transaction.
+     */
+    public static function bulkVerify(array $regNos, string $adminUser, string $status = 'VERIFIED'): array
+    {
+        if (!in_array($status, ['PENDING', 'VERIFIED', 'REJECTED'], true)) {
+            throw new InvalidArgumentException('Invalid biometric status.');
+        }
+
+        $cleanIds = array_values(array_unique(array_filter(array_map(
+            static fn($v): string => trim((string) $v),
+            $regNos
+        ), static fn(string $v): bool => $v !== '')));
+
+        if ($cleanIds === []) {
+            throw new InvalidArgumentException('Please check at least one student record first.');
+        }
+
+        $pdo = getDbConnection();
+        $pdo->beginTransaction();
+        try {
+            $sel = $pdo->prepare('SELECT reg_no, aadhaar_no FROM students WHERE reg_no = :reg_no FOR UPDATE');
+            $upd = $pdo->prepare(
+                'UPDATE students
+                 SET biometric_status = :status,
+                     biometric_updated_at = NOW(),
+                     biometric_updated_by = :updated_by
+                 WHERE reg_no = :reg_no'
+            );
+
+            $updated = 0;
+            $skippedNoAadhaar = [];
+            foreach ($cleanIds as $regNo) {
+                $sel->execute([':reg_no' => $regNo]);
+                $row = $sel->fetch();
+                if (!$row) {
+                    continue;
+                }
+                if ($status === 'VERIFIED' && empty($row['aadhaar_no'])) {
+                    $skippedNoAadhaar[] = $regNo;
+                    continue;
+                }
+                $upd->execute([
+                    ':status' => $status,
+                    ':updated_by' => $adminUser,
+                    ':reg_no' => $regNo,
+                ]);
+                $updated++;
+            }
+
+            $pdo->commit();
+            return [
+                'updated' => $updated,
+                'skipped_no_aadhaar' => $skippedNoAadhaar,
+            ];
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
 }

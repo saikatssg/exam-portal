@@ -13,7 +13,7 @@
 body {
   background-color: var(--nielit-bg);
   color: #1A2440;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
 .navbar-nielit {
@@ -33,11 +33,14 @@ body {
   font-weight: 500;
   border-left: 3px solid transparent;
   padding: 0.65rem 1.1rem;
+  transition: color 0.5s ease, background-color 0.5s ease, border-color 0.5s ease, padding-left 0.5s ease;
 }
 
 .sidebar-nielit .nav-link:hover {
   background-color: #EAF0F8;
-  color: var(--nielit-navy);
+  border-left-color: var(--nielit-teal);
+  color: #064ACB;
+  padding-left: 1.3rem;
 }
 
 .sidebar-nielit .nav-link.active {
@@ -52,6 +55,7 @@ body {
   border-color: var(--nielit-navy);
   color: #FFFFFF;
 }
+
 .btn-navy:hover {
   background-color: var(--nielit-navy-mid);
   border-color: var(--nielit-navy-mid);
@@ -63,6 +67,7 @@ body {
   border-color: var(--nielit-teal);
   color: #FFFFFF;
 }
+
 .btn-teal:hover {
   background-color: #086888;
   border-color: #086888;
@@ -99,10 +104,21 @@ body {
   padding: 1rem 1.15rem;
 }
 
-.kpi-tile.navy { border-top-color: var(--nielit-navy); }
-.kpi-tile.amber { border-top-color: var(--nielit-amber); }
-.kpi-tile.green { border-top-color: var(--nielit-green); }
-.kpi-tile.red { border-top-color: var(--nielit-red); }
+.kpi-tile.navy {
+  border-top-color: var(--nielit-navy);
+}
+
+.kpi-tile.amber {
+  border-top-color: var(--nielit-amber);
+}
+
+.kpi-tile.green {
+  border-top-color: var(--nielit-green);
+}
+
+.kpi-tile.red {
+  border-top-color: var(--nielit-red);
+}
 
 .kpi-value {
   font-size: 1.65rem;
@@ -131,26 +147,36 @@ body {
   border-bottom: 1px solid #E2E8F0;
 }
 
+
+
 .inst-title-img {
-  max-height: 92px;
+  max-height: 100px;
+  height: auto;
   width: 100%;
-  object-fit: contain;
-  display: block;
+  object-fit: cover;
+  object-position: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .inst-nav {
-  background: linear-gradient(90deg, #064ACB 0%, #0A5FE0 55%, #064ACB 100%);
-  box-shadow: 0 3px 10px rgba(6, 74, 203, 0.25);
+  background: linear-gradient(90deg, #0216ca 0%, #021688 55%, #03015e 100%);
+  box-shadow: rgba(2, 22, 136, 0.4) 0px 5px, rgba(2, 22, 136, 0.3) 0px 10px, rgba(2, 22, 136, 0.2) 0px 15px, rgba(2, 22, 136, 0.1) 0px 20px, rgba(2, 22, 136, 0.05) 0px 25px;
 }
 
 .inst-nav .nav-link {
-  color: rgba(255, 255, 255, 0.92);
+  color: rgba(255, 255, 255, 0.94);
   font-size: 0.88rem;
-  font-weight: 500;
+  font-weight: 400;
   padding: 0.55rem 0.8rem;
   border-radius: 0.35rem;
   white-space: nowrap;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.5s ease, color 0.5s ease, transform 0.5s ease;
+}
+
+.inst-nav .nav-link i {
+  transition: color 0.5s ease, transform 0.5s ease;
 }
 
 .inst-nav .dropdown-menu {
@@ -167,21 +193,74 @@ body {
   color: #1A2440;
   border-radius: 0.35rem;
   padding: 0.45rem 0.75rem;
+  transition: background-color 0.5s ease, color 0.5s ease, padding-left 0.5s ease;
+}
+
+.inst-nav .dropdown-item i {
+  transition: color 0.5s ease;
 }
 
 .inst-nav .dropdown-item:hover {
-  background-color: #EAF0F8;
+  background-color: #E6F0FF;
   color: #064ACB;
+  padding-left: 1rem;
 }
 
-.inst-nav .nav-link:hover,
-.inst-nav .nav-link.active {
-  background-color: rgba(255, 255, 255, 0.16);
-  color: #FFFFFF;
+#login-btn {
+  border: 1px solid white;
+  border-radius: 2px !important;
+  color: white;
+  transition: all 0.5s ease-in-out;
+  cursor: pointer !important;
+  transition: all 0.5s ease !important;
 }
+
+#login-btn:hover {
+
+  background-color: white !important;
+  color: black !important;
+  border-color: white !important;
+
+}
+
+#login-btn:hover {
+  border: 1px solid #FFD166;
+  border-radius: 2px !important;
+  color: #FFD166;
+  transition: all 0.5s ease-in-out;
+}
+
+.inst-nav .nav-link:hover {
+
+  color: #FFD166;
+  transform: translateY(-1px);
+}
+
+.inst-nav .nav-link:hover i {
+  color: #FFD166;
+}
+
+.inst-nav .nav-link.active {
+
+  color: #FFD166;
+}
+
+
+.inst-nav .nav-link.active:hover {
+
+  background-color: #F0F4F9 !important;
+  color: #071024 !important;
+}
+
+.inst-nav .nav-link.active:hover i {
+
+  color: #071024 !important;
+}
+
 
 .hero-banner {
   position: relative;
+  height: 65dvh;
   min-height: 430px;
   background-color: #071024;
   background-size: cover;
@@ -211,12 +290,13 @@ body {
   background: radial-gradient(circle at center, rgba(10, 22, 48, 0.45) 0%, rgba(7, 16, 36, 0.72) 100%);
 }
 
-.hero-banner > .hero-content {
+.hero-banner>.hero-content {
   position: relative;
   z-index: 2;
   max-width: 820px;
   padding: 3rem 1.5rem;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+  height: fit-content 60dvh;
 }
 
 .about-split-img {
@@ -227,12 +307,33 @@ body {
   object-fit: cover;
   display: block;
 }
-  font-size: 0.85em;
-}
+
+
 
 .badge-role {
   background-color: var(--nielit-teal);
   color: #FFFFFF;
   font-size: 0.72rem;
   letter-spacing: 0.05em;
+}
+
+/* Remove default focus outline/glow on inputs & selects, highlight border on focus */
+input,
+select,
+textarea,
+.form-control,
+.form-select,
+.form-check-input {
+  transition: border-color 0.25s ease;
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: var(--nielit-teal) !important;
 }

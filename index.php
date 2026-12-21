@@ -50,20 +50,26 @@ $autoOpenLogin = isset($_GET['login']) || array_filter(
     <title>NIELIT Kolkata — Student Exam &amp; Payment Portal</title>
     <link rel="icon" type="image/png" href="<?= e(app_url('images/nielit_bgremove_fav.png')) ?>">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link rel="stylesheet" href="<?= e(app_url('css/theme.css')) ?>">
+    <link rel="stylesheet" href="./css/theme.css" type="text/css" >
+
+    <link rel="stylesheet" href="./fonts/css/all.css">
+    <link rel="stylesheet" href="./fonts/css/solid.css">
+    <link rel="stylesheet" href="./fonts/css/regular.css">
+    <link rel="stylesheet" href="./fonts/css/light.css">
+    <link rel="stylesheet" href="./fonts/css/thin.css">
+    
 </head>
 <body class="bg-white">
 
 <!-- Institutional Top Banner -->
 <header class="inst-topbar py-1">
     <div class="container">
-        <img src="<?= e(app_url('images/nielitkolkata-title.png')) ?>"
+        <img src="./images/nielitkolkata-title.png"
              alt="National Institute of Electronics &amp; Information Technology, Kolkata — Ministry of Electronics and Information Technology, Government of India"
              class="inst-title-img mx-auto">
     </div>
 </header>
-
+<!-- <i class="fa-sharp fa-light fa-house"></i> -->
 <!-- Dynamic Role-Based Primary Navigation -->
 <nav class="navbar navbar-expand-lg navbar-dark inst-nav sticky-top">
     <div class="container">
@@ -99,7 +105,7 @@ $autoOpenLogin = isset($_GET['login']) || array_filter(
                             <a class="nav-link <?= $item['pgid'] === 'PG001' ? 'active' : '' ?>"
                                href="<?= e($item['resolved_url']) ?>"
                                <?= !empty($item['is_external']) ? 'target="_blank" rel="noopener noreferrer"' : '' ?>>
-                                <i class="<?= e($item['icon_class']) ?> me-1"></i><?= e($item['page_name']) ?>
+                                <i class="<?= e($item['icon_class']) ?> me-2"></i><?= e($item['page_name']) ?>
                             </a>
                         </li>
                     <?php endif; ?>
@@ -108,17 +114,17 @@ $autoOpenLogin = isset($_GET['login']) || array_filter(
 
             <div class="d-flex align-items-center gap-2 ms-lg-3 flex-shrink-0">
                 <?php if ($existingUser === null): ?>
-                    <button type="button" class="btn btn-sm btn-outline-light px-3 fw-semibold text-nowrap" data-bs-toggle="modal" data-bs-target="#loginModal">
-                        <i class="fa-solid fa-right-to-bracket me-1"></i> Login
+                    <button type="button" class="btn btn-sm  px-4 fw-normal text-nowrap" id="login-btn" data-bs-toggle="modal" data-bs-target="#loginModal">
+                        <i class="fa-light fa-right-to-bracket me-1"></i> Login
                     </button>
                 <?php else: ?>
-                    <a href="<?= e(roleHomeUrl($existingUser)) ?>" class="btn btn-sm btn-light text-primary fw-semibold text-nowrap">
-                        <i class="fa-solid fa-gauge-high me-1"></i><?= e($existingUser['role']) ?> Dashboard
+                    <a href="<?= e(roleHomeUrl($existingUser)) ?>" class="btn btn-sm btn-outline-light text-primary fw-normal text-nowrap">
+                        <i class="fa-light fa-gauge-high me-1"></i><?= e($existingUser['role']) ?> Dashboard
                     </a>
                     <form method="post" action="<?= e(app_url('index.php?action=logout')) ?>" class="m-0">
                         <?= csrf_field() ?>
                         <button type="submit" class="btn btn-sm btn-outline-light text-nowrap">
-                            <i class="fa-solid fa-right-from-bracket me-1"></i> Logout
+                            <i class="fa-light fa-right-from-bracket me-1"></i> Logout
                         </button>
                     </form>
                 <?php endif; ?>
@@ -145,22 +151,25 @@ $autoOpenLogin = isset($_GET['login']) || array_filter(
     </video>
     <div class="hero-content">
         <h1 class="fw-normal mb-2" style="font-size:clamp(1.65rem, 3vw, 2.35rem);">
-            Examination &amp; Certification Scheme <em class="fs-5 opacity-90">implemented by</em>
+            Examination &amp; Portal Scheme <em class="fs-5 opacity-90">implemented by</em>
         </h1>
         <div class="fw-semibold mb-3" style="font-size:clamp(1.55rem, 2.8vw, 2.15rem);letter-spacing:0.04em;">
             NIELIT <span style="color:#FFC107;">KOLKATA</span>
         </div>
+        <p class="fs-4 my-3 mx-auto">
+           <span class="fw-bold text-warning">National Institute of Electronics & Information Technology, Kolkata </span>
+        </p>
         <p class="mb-4 opacity-90 mx-auto" style="max-width:650px;font-size:0.95rem;">
-            NIELIT, Kolkata (formerly DOEACC Society Kolkata Centre since 14.12.2002 and prior to that Regional Computer Centre, Calcutta)
+            NIELIT, Kolkata (formerly DOEACC Society Kolkata Centre since 14.12.2002 and prior to that Regional Computer Centre, Calcutta - [RCC])
         </p>
         <div class="d-flex flex-wrap justify-content-center gap-2">
             <?php if ($existingUser === null): ?>
                 <button type="button" class="btn btn-warning fw-semibold px-4" data-bs-toggle="modal" data-bs-target="#loginModal">
-                    <i class="fa-solid fa-right-to-bracket me-1"></i> Portal Login
+                    <i class="fa-light fa-right-to-bracket me-1"></i> Portal Login
                 </button>
             <?php else: ?>
                 <a href="<?= e(roleHomeUrl($existingUser)) ?>" class="btn btn-warning fw-semibold px-4">
-                    <i class="fa-solid fa-arrow-right me-1"></i> Open <?= e($existingUser['role']) ?> Workspace
+                    <i class="fa-light fa-arrow-right me-1"></i> Open <?= e($existingUser['role']) ?> Workspace
                 </a>
             <?php endif; ?>
             <a href="#services" class="btn btn-outline-light px-4">Explore Modules</a>
@@ -175,11 +184,12 @@ $autoOpenLogin = isset($_GET['login']) || array_filter(
             <div class="col-lg-6 d-flex flex-column justify-content-center p-4 p-lg-5 bg-white">
                 <h2 class="text-center fw-normal mb-4" style="font-size:2.2rem;color:#1A2440;">About Us</h2>
                 <p class="text-secondary fs-6 lh-lg mb-3">
-                    NIELIT, Kolkata (formerly DOEACC Society Kolkata Centre since 14.12.2002 and prior to that Regional Computer Centre, Calcutta) is an autonomous scientific society under the Ministry of Electronics and Information Technology (MeitY), Government of India.
+                    NIELIT, Kolkata (formerly DOEACC Society Kolkata Centre since 14.12.2002 and prior to that Regional Computer Centre, Calcutta) is an Autonomous Scientific Society under the administrative control of Ministry of Electronics & Information Technology (MeitY), Government of India, and one of the oldest IT houses in eastern region imparting IT Education and Training for more than 30 years. The Centre was established in 1976 as a Registered Scientific Society (Autonomous Body) by the Central and West Bengal Governments, For more information 
                 </p>
-                <p class="text-secondary mb-0">
-                    This West Bengal District Operations Exam Portal coordinates batch creation, candidate registration and Aadhaar verification, examination tracking, result processing, and monthly NIELIT HQ / Mobilizer payment voucher settlements across authorized partner mobilizers.
-                </p>
+                <div class="text-center">
+                    <a href="https://www.nielit.gov.in/NielitMain/KOL" target="_blank" class="my-3 text-decoration-none  btn btn-primary" title="https://www.nielit.gov.in/NielitMain/KOL">NIELIT Kolkata</a>
+                </div>
+                
             </div>
             <div class="col-lg-6">
                 <img src="<?= e(app_url('images/header.jpg')) ?>" alt="NIELIT Kolkata Campus" class="about-split-img">
@@ -188,71 +198,68 @@ $autoOpenLogin = isset($_GET['login']) || array_filter(
     </div>
 </section>
 
-<!-- Portal Services / Core Workflow Section -->
+<!-- Authorized Mobilizers / Training Partners Section -->
 <section id="services" class="py-5" style="background-color:#F0F4F9;">
     <div class="container">
         <div class="text-center mb-4">
-            <h3 class="fw-bold" style="color:#0F2340;">Portal Operations &amp; Modules</h3>
-            <p class="text-muted small mb-0">Dynamic role-based access: Admin (NIELIT Kolkata) retains full privilege across all modules; Mobilizers are scoped by <code>mobcode</code> and <code>pageaccess</code>.</p>
+            <h3 class="fw-bold" style="color:#0F2340;">Authorized Training Partners</h3>
+            <p class="text-muted small mb-0">Official NIELIT Kolkata district skill training &amp; examination partners across West Bengal</p>
         </div>
-        <div class="row g-3">
-            <?php
-            $serviceCards = [
-                [
-                    'pgid' => 'PG003',
-                    'icon' => 'fa-layer-group text-primary',
-                    'title' => 'M1 · Batch Codes',
-                    'desc' => 'Auto-generates canonical batch codes (<code>batchcode_master</code>) per mobilizer, district, course, and month.',
-                    'url' => 'web/batches/index.php',
-                    'btn' => 'Open Batches',
-                ],
-                [
-                    'pgid' => 'PG004',
-                    'icon' => 'fa-user-check text-info',
-                    'title' => 'M2 · Student Info &amp; Verification',
-                    'desc' => '15-column Excel registration import with AES-256-CBC Aadhaar encryption and verification status.',
-                    'url' => 'web/students/index.php',
-                    'btn' => 'Open Student Info',
-                ],
-                [
-                    'pgid' => 'PG008',
-                    'icon' => 'fa-square-poll-vertical text-success',
-                    'title' => 'M3–M4 · Exam &amp; Results',
-                    'desc' => 'EID admission for verified students, reappear tracking, result import, and pass/fail analytics.',
-                    'url' => 'web/results/index.php',
-                    'btn' => 'Open Results',
-                ],
-                [
-                    'pgid' => 'PG009',
-                    'icon' => 'fa-file-invoice-dollar text-danger',
-                    'title' => 'M5–M6 · Payments &amp; Reports',
-                    'desc' => 'Atomic NIELIT HQ (₹52.50/hr) and Mobilizer (₹20/hr − Exam Deductions) PDF vouchers &amp; FY reports.',
-                    'url' => 'web/payments/index.php',
-                    'btn' => 'Open Payments',
-                ],
-            ];
-            foreach ($serviceCards as $sc):
-                $canOpen = $existingUser !== null && NavigationService::hasAccess($sc['pgid'], $existingUser);
-            ?>
-            <div class="col-md-6 col-lg-3">
+        <div class="row g-4">
+            <div class="col-md-4">
                 <div class="card card-nielit h-100 bg-white">
                     <div class="card-body d-flex flex-column">
-                        <div class="fs-4 mb-2"><i class="fa-solid <?= e($sc['icon']) ?>"></i></div>
-                        <h6 class="fw-bold"><?= $sc['title'] ?></h6>
-                        <p class="small text-muted mb-3 flex-grow-1"><?= $sc['desc'] ?></p>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fs-4 text-primary"><i class="fa-light fa-building-columns"></i></span>
+                            <span class="badge bg-primary-subtle text-primary">Partner</span>
+                        </div>
+                        <h5 class="fw-bold mb-1" style="color:#0F2340;">Moon Enterprise</h5>
+                        <div class="small text-muted mb-2"><i class="fa-light fa-location-dot me-1"></i>Joynagar, South 24 Parganas</div>
+                        <p class="small text-muted mb-3 flex-grow-1">NSQF-aligned IT &amp; skill development training partner under NIELIT Kolkata district operations.</p>
                         <?php if ($existingUser === null): ?>
-                            <button type="button" class="btn btn-sm btn-outline-primary align-self-start" data-bs-toggle="modal" data-bs-target="#loginModal">
-                                Login to Access
-                            </button>
-                        <?php elseif ($canOpen): ?>
-                            <a href="<?= e(app_url($sc['url'])) ?>" class="btn btn-sm btn-outline-primary align-self-start"><?= e($sc['btn']) ?></a>
+                            <button type="button" class="btn btn-sm btn-outline-primary align-self-start" data-bs-toggle="modal" data-bs-target="#loginModal">Partner Login</button>
                         <?php else: ?>
-                            <span class="badge bg-secondary align-self-start">Admin Privilege</span>
+                            <a href="<?= e(roleHomeUrl($existingUser)) ?>" class="btn btn-sm btn-outline-primary align-self-start">Open Portal</a>
                         <?php endif; ?>
                     </div>
                 </div>
             </div>
-            <?php endforeach; ?>
+            <div class="col-md-4">
+                <div class="card card-nielit h-100 bg-white">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fs-4 text-info"><i class="fa-light fa-building-columns"></i></span>
+                            <span class="badge bg-info-subtle text-info-emphasis">Partner</span>
+                        </div>
+                        <h5 class="fw-bold mb-1" style="color:#0F2340;">BG INFOTECH</h5>
+                        <div class="small text-muted mb-2"><i class="fa-light fa-location-dot me-1"></i>Mecheda, Purba Medinipur</div>
+                        <p class="small text-muted mb-3 flex-grow-1">NSQF-aligned IT &amp; skill development training partner under NIELIT Kolkata district operations.</p>
+                        <?php if ($existingUser === null): ?>
+                            <button type="button" class="btn btn-sm btn-outline-primary align-self-start" data-bs-toggle="modal" data-bs-target="#loginModal">Partner Login</button>
+                        <?php else: ?>
+                            <a href="<?= e(roleHomeUrl($existingUser)) ?>" class="btn btn-sm btn-outline-primary align-self-start">Open Portal</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card card-nielit h-100 bg-white">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fs-4 text-success"><i class="fa-light fa-building-columns"></i></span>
+                            <span class="badge bg-success-subtle text-success">Partner</span>
+                        </div>
+                        <h5 class="fw-bold mb-1" style="color:#0F2340;">STEPWELL</h5>
+                        <div class="small text-muted mb-2"><i class="fa-light fa-location-dot me-1"></i>Baruipur, South 24 Parganas</div>
+                        <p class="small text-muted mb-3 flex-grow-1">NSQF-aligned IT &amp; skill development training partner under NIELIT Kolkata district operations.</p>
+                        <?php if ($existingUser === null): ?>
+                            <button type="button" class="btn btn-sm btn-outline-primary align-self-start" data-bs-toggle="modal" data-bs-target="#loginModal">Partner Login</button>
+                        <?php else: ?>
+                            <a href="<?= e(roleHomeUrl($existingUser)) ?>" class="btn btn-sm btn-outline-primary align-self-start">Open Portal</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </section>
@@ -264,7 +271,7 @@ $autoOpenLogin = isset($_GET['login']) || array_filter(
             <strong>NIELIT Kolkata</strong> · Jadavpur University Campus, Kolkata – 700032 · West Bengal District Operations
         </div>
         <div class="opacity-75">
-            PDO Prepared Statements · CSRF &amp; AES-256 Protected · Dynamic <code>pageaccess</code> RBAC
+            &copy; <?= e(date('Y')) ?> NIELIT Kolkata · Examination &amp; Training Portal
         </div>
     </div>
 </footer>
@@ -289,7 +296,7 @@ $autoOpenLogin = isset($_GET['login']) || array_filter(
                     <?= csrf_field() ?>
                     <div class="mb-3">
                         <label for="username" class="form-label fw-semibold small">Username</label>
-                        <input type="text" class="form-control" id="username" name="username" required autofocus placeholder="GS123 / pratyusha / amal / biswarup">
+                        <input type="text" class="form-control" id="username" name="username" required autofocus placeholder="Enter username">
                     </div>
                     <div class="mb-3">
                         <label for="password" class="form-label fw-semibold small">Password</label>
@@ -299,7 +306,7 @@ $autoOpenLogin = isset($_GET['login']) || array_filter(
                 </form>
             </div>
             <div class="modal-footer bg-light justify-content-center py-2 small text-muted">
-                Admin (<code>01</code>) gets full access · Mobilizer (<code>02</code>) scoped by <code>mobcode</code> &amp; <code>pageaccess</code>
+                Authorized NIELIT Kolkata &amp; Training Partner Access Only
             </div>
         </div>
     </div>

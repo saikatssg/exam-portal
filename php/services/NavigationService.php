@@ -96,22 +96,22 @@ class NavigationService
         $groups = [
             'operations' => [
                 'label' => 'Operations',
-                'icon'  => 'fa-solid fa-layer-group',
+                'icon'  => 'fa-light fa-layer-group',
                 'ids'   => ['PG003', 'PG015', 'PG004', 'PG005'],
             ],
             'exam' => [
                 'label' => 'Exam & Results',
-                'icon'  => 'fa-solid fa-clipboard-check',
+                'icon'  => 'fa-light fa-clipboard-check',
                 'ids'   => ['PG006', 'PG007', 'PG008'],
             ],
             'finance' => [
                 'label' => 'Finance & Reports',
-                'icon'  => 'fa-solid fa-file-invoice-dollar',
+                'icon'  => 'fa-light fa-file-invoice-dollar',
                 'ids'   => ['PG009', 'PG010'],
             ],
             'admin' => [
                 'label' => 'Administration',
-                'icon'  => 'fa-solid fa-screwdriver-wrench',
+                'icon'  => 'fa-light fa-screwdriver-wrench',
                 'ids'   => ['PG012', 'PG011'],
             ],
         ];
@@ -266,21 +266,21 @@ class NavigationService
     }
 
     /**
-     * Normalizes FontAwesome Pro classes (fa-light / fa-thin) to FontAwesome 6 Free classes
-     * while preserving Bootstrap Icons (`bi ...`).
+     * Preserves FontAwesome Light/Thin (fa-light / fa-thin) icons via FontAwesome v6.1.2 CSS
+     * and upgrades legacy fa-solid / broken fa-memo-circle-check aliases cleanly.
      */
     public static function normalizeIconClass(string $iconClass): string
     {
         $clean = trim($iconClass);
         if ($clean === '') {
-            return 'fa-solid fa-circle-dot';
+            return 'fa-light fa-circle-dot';
         }
-        $clean = str_replace(['fa-light ', 'fa-thin ', 'fa-duotone '], 'fa-solid ', $clean);
+        $clean = str_replace('fa-solid ', 'fa-light ', $clean);
         $clean = str_replace('fa-memo-circle-check', 'fa-user-check', $clean);
         $clean = str_replace('fa-file-certificate', 'fa-award', $clean);
         $clean = str_replace('fa-phone-arrow-up-right', 'fa-phone', $clean);
         $clean = str_replace('fa-grid', 'fa-grip', $clean);
-        return preg_replace('/\s+/', ' ', trim($clean)) ?? 'fa-solid fa-circle-dot';
+        return preg_replace('/\s+/', ' ', trim($clean)) ?? 'fa-light fa-circle-dot';
     }
 
     public static function getAdminManagementData(): array
@@ -307,7 +307,7 @@ class NavigationService
     {
         $pgid = strtoupper(trim((string) ($data['pgid'] ?? '')));
         $name = trim((string) ($data['page_name'] ?? ''));
-        $icon = trim((string) ($data['page_icon'] ?? 'fa-solid fa-link'));
+        $icon = trim((string) ($data['page_icon'] ?? 'fa-light fa-link'));
         $url = trim((string) ($data['page_url'] ?? ''));
         $accessType = trim((string) ($data['user_access_type'] ?? 'All'));
 
@@ -332,7 +332,7 @@ class NavigationService
             $stmt->execute([
                 ':pgid' => $pgid,
                 ':name' => $name,
-                ':icon' => $icon ?: 'fa-solid fa-link',
+                ':icon' => $icon ?: 'fa-light fa-link',
                 ':url' => $url,
                 ':uat' => in_array($accessType, ['All', 'Mobilizer', 'Admin'], true) ? $accessType : 'All',
                 ':by' => substr($actor, 0, 10),
@@ -399,21 +399,21 @@ class NavigationService
     private static function fallbackPages(bool $isAdmin, string $usercode): array
     {
         $all = [
-            ['pgid' => 'PG001', 'page_name' => 'Home', 'page_icon' => 'fa-solid fa-house', 'page_url' => 'index.php', 'user_access_type' => 'All'],
-            ['pgid' => 'PG002', 'page_name' => 'About Us', 'page_icon' => 'fa-solid fa-address-card', 'page_url' => 'https://nielit.gov.in/kolkata/content/introduction-12', 'user_access_type' => 'All'],
-            ['pgid' => 'PG003', 'page_name' => 'Batches', 'page_icon' => 'fa-solid fa-layer-group', 'page_url' => 'web/batches/index.php', 'user_access_type' => 'Mobilizer'],
-            ['pgid' => 'PG004', 'page_name' => 'Student Info', 'page_icon' => 'fa-solid fa-user-check', 'page_url' => 'web/students/index.php', 'user_access_type' => 'Mobilizer'],
-            ['pgid' => 'PG005', 'page_name' => 'Biometric', 'page_icon' => 'fa-solid fa-fingerprint', 'page_url' => 'web/admin/biometric_verify.php', 'user_access_type' => 'Admin'],
-            ['pgid' => 'PG006', 'page_name' => 'Examination', 'page_icon' => 'fa-solid fa-clipboard-question', 'page_url' => 'web/examination/index.php', 'user_access_type' => 'Admin'],
-            ['pgid' => 'PG007', 'page_name' => 'Result Upload', 'page_icon' => 'fa-solid fa-upload', 'page_url' => 'web/admin/result_import.php', 'user_access_type' => 'Admin'],
-            ['pgid' => 'PG008', 'page_name' => 'Results', 'page_icon' => 'fa-solid fa-square-poll-vertical', 'page_url' => 'web/results/index.php', 'user_access_type' => 'Mobilizer'],
-            ['pgid' => 'PG009', 'page_name' => 'Payments', 'page_icon' => 'fa-solid fa-file-invoice-dollar', 'page_url' => 'web/payments/index.php', 'user_access_type' => 'Admin'],
-            ['pgid' => 'PG010', 'page_name' => 'Reports', 'page_icon' => 'fa-solid fa-chart-column', 'page_url' => 'web/reports/index.php', 'user_access_type' => 'Admin'],
-            ['pgid' => 'PG011', 'page_name' => 'Masters', 'page_icon' => 'fa-solid fa-sliders', 'page_url' => 'web/admin/masters.php', 'user_access_type' => 'Admin'],
-            ['pgid' => 'PG012', 'page_name' => 'Admin', 'page_icon' => 'fa-solid fa-screwdriver-wrench', 'page_url' => 'web/admin/dashboard.php', 'user_access_type' => 'Admin'],
-            ['pgid' => 'PG013', 'page_name' => 'Contact Us', 'page_icon' => 'fa-solid fa-phone', 'page_url' => 'https://nielit.gov.in/kolkata/content/contact-us-4', 'user_access_type' => 'All'],
-            ['pgid' => 'PG014', 'page_name' => 'Services', 'page_icon' => 'fa-solid fa-grip', 'page_url' => 'index.php#services', 'user_access_type' => 'All'],
-            ['pgid' => 'PG015', 'page_name' => 'Student Import', 'page_icon' => 'fa-solid fa-file-excel', 'page_url' => 'web/admin/student_import.php', 'user_access_type' => 'Admin'],
+            ['pgid' => 'PG001', 'page_name' => 'Home', 'page_icon' => 'fa-light fa-house', 'page_url' => 'index.php', 'user_access_type' => 'All'],
+            ['pgid' => 'PG002', 'page_name' => 'About Us', 'page_icon' => 'fa-light fa-address-card', 'page_url' => 'https://nielit.gov.in/kolkata/content/introduction-12', 'user_access_type' => 'All'],
+            ['pgid' => 'PG003', 'page_name' => 'Batches', 'page_icon' => 'fa-light fa-layer-group', 'page_url' => 'web/batches/index.php', 'user_access_type' => 'Mobilizer'],
+            ['pgid' => 'PG004', 'page_name' => 'Student Info', 'page_icon' => 'fa-light fa-user-check', 'page_url' => 'web/students/index.php', 'user_access_type' => 'Mobilizer'],
+            ['pgid' => 'PG005', 'page_name' => 'Biometric', 'page_icon' => 'fa-light fa-fingerprint', 'page_url' => 'web/admin/biometric_verify.php', 'user_access_type' => 'Admin'],
+            ['pgid' => 'PG006', 'page_name' => 'Examination', 'page_icon' => 'fa-light fa-clipboard-question', 'page_url' => 'web/examination/index.php', 'user_access_type' => 'Admin'],
+            ['pgid' => 'PG007', 'page_name' => 'Result Upload', 'page_icon' => 'fa-light fa-upload', 'page_url' => 'web/admin/result_import.php', 'user_access_type' => 'Admin'],
+            ['pgid' => 'PG008', 'page_name' => 'Results', 'page_icon' => 'fa-light fa-square-poll-vertical', 'page_url' => 'web/results/index.php', 'user_access_type' => 'Mobilizer'],
+            ['pgid' => 'PG009', 'page_name' => 'Payments', 'page_icon' => 'fa-light fa-file-invoice-dollar', 'page_url' => 'web/payments/index.php', 'user_access_type' => 'Admin'],
+            ['pgid' => 'PG010', 'page_name' => 'Reports', 'page_icon' => 'fa-light fa-chart-column', 'page_url' => 'web/reports/index.php', 'user_access_type' => 'Admin'],
+            ['pgid' => 'PG011', 'page_name' => 'Masters', 'page_icon' => 'fa-light fa-sliders', 'page_url' => 'web/admin/masters.php', 'user_access_type' => 'Admin'],
+            ['pgid' => 'PG012', 'page_name' => 'Admin', 'page_icon' => 'fa-light fa-screwdriver-wrench', 'page_url' => 'web/admin/dashboard.php', 'user_access_type' => 'Admin'],
+            ['pgid' => 'PG013', 'page_name' => 'Contact Us', 'page_icon' => 'fa-light fa-phone', 'page_url' => 'https://nielit.gov.in/kolkata/content/contact-us-4', 'user_access_type' => 'All'],
+            ['pgid' => 'PG014', 'page_name' => 'Services', 'page_icon' => 'fa-light fa-grip', 'page_url' => 'index.php#services', 'user_access_type' => 'All'],
+            ['pgid' => 'PG015', 'page_name' => 'Student Import', 'page_icon' => 'fa-light fa-file-excel', 'page_url' => 'web/admin/student_import.php', 'user_access_type' => 'Admin'],
         ];
 
         if ($isAdmin) {

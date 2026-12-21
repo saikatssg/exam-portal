@@ -35,9 +35,35 @@ class ResultService
         return $dest;
     }
 
+    public static function getBatchResultStatus(string $batchCode): array
+    {
+        assert_batch_access($batchCode);
+        $pdo = getDbConnection();
+        $stmt = $pdo->prepare(
+            "SELECT
+                COUNT(CASE WHEN e.exam_status = 'VERIFIED' AND e.application_number NOT LIKE 'PENDING-%' THEN 1 END) AS total_admitted,
+                COUNT(CASE WHEN e.exam_status = 'VERIFIED' AND e.application_number NOT LIKE 'PENDING-%' AND r.result_id IS NULL THEN 1 END) AS pending_count,
+                COUNT(r.result_id) AS uploaded_count
+             FROM examination e
+             LEFT JOIN result r ON r.exam_id = e.exam_id
+             WHERE e.batch_code = :bc"
+        );
+        $stmt->execute([':bc' => $batchCode]);
+        $row = $stmt->fetch() ?: [];
+        return [
+            'total_admitted' => (int) ($row['total_admitted'] ?? 0),
+            'pending_count' => (int) ($row['pending_count'] ?? 0),
+            'uploaded_count' => (int) ($row['uploaded_count'] ?? 0),
+        ];
+    }
+
     public static function parseAndValidate(string $filePath, string $batchCode): array
     {
         $batch = assert_batch_access($batchCode);
+        $batchStatus = self::getBatchResultStatus($batchCode);
+        if ($batchStatus['uploaded_count'] > 0 && $batchStatus['pending_count'] === 0) {
+            throw new RuntimeException("Results are already uploaded for all verified candidates in batch {$batchCode}.");
+        }
         $spreadsheet = IOFactory::load($filePath);
         $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
         if (count($rows) < 2) {
@@ -54,27 +80,50 @@ class ResultService
             }
         }
 
+        $nielitRegAliases = [
+            'nielit_reg_no', 'nielit_regn_number', 'student_nielit_regn_number',
+            'student_nielit_reg_no', 'student_nielit_regn_no', 'regn_number',
+        ];
+        $hasNielitRegCol = false;
+        foreach ($nielitRegAliases as $a) {
+            if (isset($colIndex[$a])) {
+                $hasNielitRegCol = true;
+                break;
+            }
+        }
+        if (!$hasNielitRegCol) {
+            throw new RuntimeException(
+                'Result Excel must contain the Student NIELIT Regn Number (nielit_reg_no) column. Detected headers: '
+                . implode(', ', array_keys($colIndex))
+            );
+        }
+
         $pdo = getDbConnection();
         $examStmt = $pdo->prepare(
-            'SELECT e.exam_id, e.reg_no, e.application_number, e.roll_number, e.attempt_no,
-                    s.student_id, s.full_name, s.biometric_status,
+            "SELECT e.exam_id, e.reg_no, e.application_number, e.attempt_no, e.exam_status,
+                    s.nielit_reg_no,
+                    TRIM(CONCAT(s.first_name, ' ', COALESCE(s.last_name, ''))) AS full_name, s.biometric_status,
                     r.result_id AS existing_result_id
              FROM examination e
              JOIN students s ON s.reg_no = e.reg_no
              LEFT JOIN result r ON r.exam_id = e.exam_id
-             WHERE e.batch_code = :bc'
+             WHERE e.batch_code = :bc"
         );
         $examStmt->execute([':bc' => $batchCode]);
         $examRows = $examStmt->fetchAll();
 
-        $byExamId = [];
         $byAppNo = [];
+        $byNielitReg = [];
+        $byExamId = [];
         $byRegNo = [];
         foreach ($examRows as $er) {
-            $byExamId[$er['exam_id']] = $er;
-            $byAppNo[$er['application_number']] = $er;
-            if ($er['existing_result_id'] === null || !isset($byRegNo[$er['reg_no']])) {
-                $byRegNo[$er['reg_no']] = $er;
+            $byAppNo[strtoupper((string) $er['application_number'])] = $er;
+            $byExamId[strtoupper((string) $er['exam_id'])] = $er;
+            if (!empty($er['nielit_reg_no']) && ($er['existing_result_id'] === null || !isset($byNielitReg[strtoupper((string) $er['nielit_reg_no'])]))) {
+                $byNielitReg[strtoupper((string) $er['nielit_reg_no'])] = $er;
+            }
+            if ($er['existing_result_id'] === null || !isset($byRegNo[strtoupper((string) $er['reg_no'])])) {
+                $byRegNo[strtoupper((string) $er['reg_no'])] = $er;
             }
         }
 
@@ -95,52 +144,62 @@ class ResultService
                 return '';
             };
 
+            $appNo = $get([
+                'application_number', 'nielit_exam_application_number', 'exam_application_number',
+                'exam_application_id', 'application_no', 'app_no',
+            ]);
+            $nielitRegNo = $get($nielitRegAliases);
             $examId = $get(['exam_id', 'exid']);
-            $appNo = $get(['application_number', 'nielit_exam_application_number', 'exam_application_number']);
-            $rollNo = $get(['roll_number', 'roll_no']);
             $regNo = $get(['reg_no', 'regn_no', 'registration_number']);
-            $studentIdIn = $get(['student_id']);
             $studentName = $get(['student_name', 'full_name', 'name']);
-            $theory = $get(['theory_marks', 'theory']);
-            $practical = $get(['practical_marks', 'practical']);
-            $totalMarks = $get(['total_marks', 'marks_obtained', 'marks']);
-            $statusRaw = strtoupper($get(['result_status', 'pass_fail', 'status']));
+            $statusRaw = strtoupper($get(['result_status', 'pass_fail', 'status', 'result']));
+            $statusNorm = match ($statusRaw) {
+                'PASSED' => 'PASS',
+                'FAILED' => 'FAIL',
+                'ABS' => 'ABSENT',
+                default => $statusRaw,
+            };
             $attemptIn = $get(['attempt_no', 'attempt_number']);
 
+            // Fetch candidate uniquely by application_number or nielit_reg_no (with exam_id / reg_no fallback)
             $matched = null;
-            if ($examId !== '' && isset($byExamId[$examId])) {
-                $matched = $byExamId[$examId];
-            } elseif ($appNo !== '' && isset($byAppNo[$appNo])) {
-                $matched = $byAppNo[$appNo];
-            } elseif ($regNo !== '' && isset($byRegNo[$regNo])) {
-                $matched = $byRegNo[$regNo];
+            if ($appNo !== '' && isset($byAppNo[strtoupper($appNo)])) {
+                $matched = $byAppNo[strtoupper($appNo)];
+            } elseif ($nielitRegNo !== '' && isset($byNielitReg[strtoupper($nielitRegNo)])) {
+                $matched = $byNielitReg[strtoupper($nielitRegNo)];
+            } elseif ($examId !== '' && isset($byExamId[strtoupper($examId)])) {
+                $matched = $byExamId[strtoupper($examId)];
+            } elseif ($regNo !== '' && isset($byRegNo[strtoupper($regNo)])) {
+                $matched = $byRegNo[strtoupper($regNo)];
             }
 
             $issues = [];
+            if ($nielitRegNo === '') {
+                $issues[] = 'Student NIELIT Regn Number (nielit_reg_no) is required';
+            }
             if ($matched === null) {
-                $issues[] = 'Unmatched exam_id / application_number / reg_no in batch';
+                $issues[] = 'Unmatched application_number / nielit_reg_no / exam_id / reg_no in batch';
             } else {
+                if ($nielitRegNo !== '' && !empty($matched['nielit_reg_no']) && strcasecmp($nielitRegNo, (string) $matched['nielit_reg_no']) !== 0) {
+                    $issues[] = "NIELIT Regn No mismatch ({$nielitRegNo} vs {$matched['nielit_reg_no']})";
+                }
                 if ($matched['biometric_status'] !== 'VERIFIED') {
                     $issues[] = 'Student biometric status is not VERIFIED';
                 }
+                if (($matched['exam_status'] ?? 'VERIFIED') !== 'VERIFIED') {
+                    $issues[] = 'Candidate exam status is ' . $matched['exam_status'];
+                }
                 if ($matched['existing_result_id'] !== null) {
                     $issues[] = 'Result already uploaded for ' . $matched['exam_id'];
-                }
-                if ($studentIdIn !== '' && $studentIdIn !== $matched['student_id']) {
-                    $issues[] = "student_id mismatch ({$studentIdIn} vs {$matched['student_id']})";
                 }
                 if ($studentName !== '' && strcasecmp($studentName, $matched['full_name']) !== 0) {
                     $issues[] = "Name mismatch ({$studentName} vs {$matched['full_name']})";
                 }
             }
 
-            if (!in_array($statusRaw, ['PASS', 'FAIL', 'ABSENT'], true)) {
+            if (!in_array($statusNorm, ['PASS', 'FAIL', 'ABSENT'], true)) {
                 $issues[] = 'result_status must be PASS, FAIL, or ABSENT';
             }
-
-            $tNum = is_numeric($theory) ? (float) $theory : 0.0;
-            $pNum = is_numeric($practical) ? (float) $practical : 0.0;
-            $totNum = is_numeric($totalMarks) ? (float) $totalMarks : ($tNum + $pNum);
 
             $status = $issues === [] ? 'OK' : 'ERROR';
             if ($status === 'ERROR') {
@@ -151,14 +210,11 @@ class ResultService
                 'row_num' => $i + 1,
                 'exam_id' => $matched['exam_id'] ?? $examId,
                 'reg_no' => $matched['reg_no'] ?? $regNo,
-                'student_id' => $matched['student_id'] ?? $studentIdIn,
-                'application_number' => $appNo !== '' ? $appNo : ($matched['application_number'] ?? ''),
-                'roll_number' => $rollNo,
+                'nielit_reg_no' => $matched['nielit_reg_no'] ?? $nielitRegNo,
+                'application_number' => $matched['application_number'] ?? $appNo,
                 'full_name' => $matched['full_name'] ?? $studentName,
                 'attempt_no' => $attemptIn !== '' && is_numeric($attemptIn) ? (int) $attemptIn : (int) ($matched['attempt_no'] ?? 1),
-                'paper_score' => ['Theory' => $tNum, 'Practical' => $pNum],
-                'total_marks' => $totNum,
-                'result_status' => $statusRaw,
+                'result_status' => $statusNorm,
                 'status' => $status,
                 'issues' => $issues,
             ];
@@ -188,22 +244,16 @@ class ResultService
         $pdo = getDbConnection();
         $pdo->beginTransaction();
         try {
-            $updExam = $pdo->prepare(
-                'UPDATE examination
-                 SET application_number = :app_no, roll_number = :roll_no
-                 WHERE exam_id = :exam_id'
-            );
-
             $failCountStmt = $pdo->prepare(
                 "SELECT COUNT(*) FROM result WHERE reg_no = :reg_no AND result_status <> 'PASS' FOR UPDATE"
             );
 
             $insRes = $pdo->prepare(
                 'INSERT INTO result
-                 (reg_no, application_number, exam_id, student_id, roll_number, paper_score, total_marks,
+                 (reg_no, application_number, exam_id,
                   result_status, attempt_no, reappear_flag, reappear_count, fee_paid_by, uploaded_by)
                  VALUES
-                 (:reg_no, :app_no, :exam_id, :student_id, :roll_number, :paper_score, :total_marks,
+                 (:reg_no, :app_no, :exam_id,
                   :result_status, :attempt_no, :reappear_flag, :reappear_count, :fee_paid_by, :uploaded_by)'
             );
 
@@ -211,13 +261,6 @@ class ResultService
 
             foreach ($valid as $row) {
                 $appNo = trim((string) $row['application_number']);
-                if ($appNo !== '') {
-                    $updExam->execute([
-                        ':app_no' => $appNo,
-                        ':roll_no' => $row['roll_number'] ?: null,
-                        ':exam_id' => $row['exam_id'],
-                    ]);
-                }
 
                 $failCountStmt->execute([':reg_no' => $row['reg_no']]);
                 $priorFails = (int) $failCountStmt->fetchColumn();
@@ -229,10 +272,6 @@ class ResultService
                     ':reg_no' => $row['reg_no'],
                     ':app_no' => $appNo,
                     ':exam_id' => $row['exam_id'],
-                    ':student_id' => $row['student_id'],
-                    ':roll_number' => $row['roll_number'] ?: null,
-                    ':paper_score' => json_encode($row['paper_score'], JSON_THROW_ON_ERROR),
-                    ':total_marks' => $row['total_marks'],
                     ':result_status' => $row['result_status'],
                     ':attempt_no' => $row['attempt_no'],
                     ':reappear_flag' => $isPass ? 0 : 1,
@@ -241,6 +280,12 @@ class ResultService
                     ':uploaded_by' => $adminUser,
                 ]);
                 $pdo->lastInsertId();
+                $pdo->prepare(
+                    'UPDATE examination_history SET result_status = :rs WHERE exam_id = :eid'
+                )->execute([
+                    ':rs' => $row['result_status'],
+                    ':eid' => $row['exam_id'],
+                ]);
                 $inserted++;
             }
 
@@ -258,15 +303,17 @@ class ResultService
     {
         $pdo = getDbConnection();
         $params = [];
-        $sql = 'SELECT r.*, s.full_name, s.batch_code, b.mobcode, b.course_code,
+        $sql = "SELECT r.*, s.nielit_reg_no,
+                       TRIM(CONCAT(s.first_name, ' ', COALESCE(s.last_name, ''))) AS full_name,
+                       s.batch_code, b.mobcode, b.course_code,
                        c.course_name, c.duration, d.district_name, m.pro_name AS mobilizer_name
                 FROM result r
                 JOIN students s ON s.reg_no = r.reg_no
                 JOIN batchcode_master b ON b.batch_code = s.batch_code
-                JOIN course_master c ON c.course_code = b.course_code
-                JOIN district_master d ON d.dist_code = b.dist_code
-                JOIN mobilizer m ON m.mobcode = b.mobcode
-                WHERE 1=1';
+                LEFT JOIN course_master c ON c.course_code = b.course_code
+                LEFT JOIN district_master d ON d.dist_code = b.dist_code
+                LEFT JOIN mobilizer m ON m.mobcode = b.mobcode
+                WHERE 1=1";
 
         if ($batchCode !== null && $batchCode !== '') {
             $sql .= ' AND b.batch_code = :bc';
@@ -324,31 +371,34 @@ class ResultService
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Exam Results');
         $sheet->fromArray([
-            'exam_id', 'application_number', 'roll_number', 'reg_no', 'student_id', 'student_name',
-            'theory_marks', 'practical_marks', 'total_marks', 'result_status', 'attempt_no'
+            'application_number', 'nielit_reg_no', 'exam_id', 'reg_no', 'student_name', 'result_status', 'attempt_no'
         ], null, 'A1');
 
         if ($batchCode !== '') {
             $pending = getDbConnection()->prepare(
-                'SELECT e.exam_id, e.application_number, e.roll_number, e.reg_no, s.student_id, s.full_name, e.attempt_no
+                "SELECT e.application_number, s.nielit_reg_no, e.exam_id, e.reg_no,
+                        TRIM(CONCAT(s.first_name, ' ', COALESCE(s.last_name, ''))) AS full_name, e.attempt_no
                  FROM examination e
                  JOIN students s ON s.reg_no = e.reg_no
                  LEFT JOIN result r ON r.exam_id = e.exam_id
-                 WHERE e.batch_code = :bc AND r.result_id IS NULL
-                 ORDER BY e.reg_no ASC'
+                 WHERE e.batch_code = :bc
+                   AND e.exam_status = 'VERIFIED'
+                   AND e.application_number NOT LIKE 'PENDING-%'
+                   AND r.result_id IS NULL
+                 ORDER BY e.reg_no ASC"
             );
             $pending->execute([':bc' => $batchCode]);
             $rNum = 2;
             foreach ($pending->fetchAll() as $row) {
                 $sheet->fromArray([
-                    $row['exam_id'], $row['application_number'], $row['roll_number'] ?? '',
-                    $row['reg_no'], $row['student_id'], $row['full_name'], 72, 68, 140, 'PASS', $row['attempt_no']
+                    $row['application_number'], $row['nielit_reg_no'] ?? '', $row['exam_id'], $row['reg_no'],
+                    $row['full_name'], 'PASS', $row['attempt_no']
                 ], null, 'A' . $rNum++);
             }
         } else {
             $sheet->fromArray([
-                'EID-040101811202601001', 'EOIT0127082174', 'RN2026001', '0401018112026/01/001',
-                '040101811202601001', 'Ananya Chatterjee', 72, 68, 140, 'PASS', 1
+                'EOIT0127082174', '1981571', 'EID-040101811202601001', '040101811202601/001',
+                'Ananya Chatterjee', 'PASS', 1
             ], null, 'A2');
         }
 

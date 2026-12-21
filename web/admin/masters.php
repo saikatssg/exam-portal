@@ -28,6 +28,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($act === 'save_page_access') {
             NavigationService::updatePageAccess((string) ($_POST['pgid'] ?? ''), $_POST['usercodes'] ?? []);
             flash('success', 'Role access permissions updated for ' . (string) ($_POST['pgid'] ?? '') . '.');
+        } elseif ($act === 'remove_unenrolled_mobs') {
+            $removed = MasterService::removeUnenrolledMobilizers();
+            flash('success', "Removed {$removed} unenrolled mobilizer record(s).");
         }
     } catch (Throwable $e) {
         flash('danger', $e->getMessage());
@@ -41,7 +44,22 @@ require __DIR__ . '/../partials/layout_top.php';
 
 $data = MasterService::getOverview();
 $navMgmt = NavigationService::getAdminManagementData();
+$unenrolledMobs = MasterService::findUnenrolledMobilizers();
 ?>
+
+<?php if ($unenrolledMobs !== []): ?>
+<div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+        <strong>Unenrolled mobilizer record(s) found:</strong>
+        <?= e(implode(', ', array_map(static fn(array $r) => $r['pro_name'] . ' (' . $r['mobcode'] . ')', $unenrolledMobs))) ?>
+    </div>
+    <form method="post" class="m-0">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="remove_unenrolled_mobs">
+        <button type="submit" class="btn btn-sm btn-danger">Remove Unenrolled Mobilizers</button>
+    </form>
+</div>
+<?php endif; ?>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
@@ -219,7 +237,7 @@ $navMgmt = NavigationService::getAdminManagementData();
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small fw-semibold">Icon Class</label>
-                        <input type="text" name="page_icon" class="form-control form-control-sm mono" value="fa-solid fa-link" required>
+                        <input type="text" name="page_icon" class="form-control form-control-sm mono" value="fa-light fa-link" required>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label small fw-semibold">URL / Route</label>

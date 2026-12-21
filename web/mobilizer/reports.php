@@ -20,20 +20,23 @@ if ($export !== '') {
         case 'students_xlsx':
             $rows = StudentImportService::listStudents();
             $out = array_map(static fn($r) => [
-                $r['reg_no'], $r['student_id'], $r['batch_code'], $r['full_name'],
-                $r['dob'], $r['gender'], $r['course_name'], $r['district_name'], $r['biometric_status']
+                $r['reg_no'], $r['batch_code'], $r['first_name'] ?? '', $r['last_name'] ?? '',
+                $r['father_name'] ?? '', $r['mother_name'] ?? '', $r['email'] ?? '',
+                $r['dob'], $r['gender'], $r['course_name'],
+                ($r['district_name'] ?? '') !== '' ? $r['district_name'] : ($r['batch_district_name'] ?? ''),
+                $r['biometric_status']
             ], $rows);
             ReportService::exportArrayXlsx('my_students.xlsx', 'My Students',
-                ['Reg No', 'Student ID', 'Batch', 'Full Name', 'DOB', 'Gender', 'Course', 'District', 'Biometric'], $out);
+                ['Reg No', 'Batch', 'First Name', 'Last Name', 'Father Name', 'Mother Name', 'Email', 'DOB', 'Gender', 'Course', 'District', 'Biometric'], $out);
 
         case 'pass_fail_pdf':
             $rows = ResultService::listResults();
             $out = array_map(static fn($r) => [
-                $r['reg_no'], $r['full_name'], $r['course_name'], $r['district_name'],
-                $r['attempt_no'], $r['total_marks'], $r['result_status']
+                $r['reg_no'], $r['application_number'], $r['full_name'], $r['course_name'], $r['district_name'],
+                $r['attempt_no'], $r['result_status']
             ], $rows);
             ReportService::streamTablePdf('my_pass_fail.pdf', 'Mobilizer ' . current_mobcode() . ' — Pass / Fail Summary',
-                ['Reg No', 'Candidate', 'Course', 'District', 'Attempt', 'Marks', 'Status'], $out);
+                ['Reg No', 'Application No', 'Candidate', 'Course', 'District', 'Attempt', 'Status'], $out);
 
         case 'reappear_xlsx':
             $rows = ReportService::getReappearLedger();

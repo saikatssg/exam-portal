@@ -61,14 +61,31 @@ class BatchService
         $mobilizers = $pdo->query(
             "SELECT m.mobcode, MIN(m.pro_name) AS pro_name, MIN(m.orgname) AS orgname
              FROM mobilizer m
-             WHERE m.is_active = 1 AND m.mobcode <> '01'
+             WHERE m.is_active = 1 AND m.mobcode IN ('02', '03', '04')
              GROUP BY m.mobcode
              ORDER BY m.mobcode"
         )->fetchAll();
 
         $districts = $pdo->query(
-            'SELECT dist_code, district_name FROM district_master WHERE status = 1 ORDER BY district_name'
+            "SELECT LPAD(dist_code, 2, '0') AS dist_code, district_name
+             FROM district_master
+             WHERE status = 1
+             ORDER BY district_name"
         )->fetchAll();
+
+        $mobDistRows = $pdo->query(
+            "SELECT DISTINCT m.mobcode, LPAD(ma.dist_code, 2, '0') AS dist_code
+             FROM mobilizer m
+             JOIN mob_addr ma ON ma.adr_id = m.adr_id
+             WHERE m.is_active = 1 AND m.mobcode IN ('02', '03', '04')
+               AND ma.dist_code IS NOT NULL AND ma.dist_code <> ''
+             ORDER BY m.mobcode, dist_code"
+        )->fetchAll();
+
+        $distMap = [];
+        foreach ($mobDistRows as $row) {
+            $distMap[$row['mobcode']][] = $row['dist_code'];
+        }
 
         $courses = $pdo->query(
             'SELECT course_code, course_domain, course_name, course_type, duration
@@ -88,6 +105,7 @@ class BatchService
             'mobilizers' => $mobilizers,
             'districts' => $districts,
             'courses' => $courses,
+            'authorized_districts' => $distMap,
             'authorized_courses' => $authMap,
         ];
     }
@@ -97,17 +115,34 @@ class BatchService
         $mobcode = str_pad(trim((string) ($data['mobcode'] ?? '')), 2, '0', STR_PAD_LEFT);
         $distCode = str_pad(trim((string) ($data['dist_code'] ?? '')), 2, '0', STR_PAD_LEFT);
         $courseCode = str_pad(trim((string) ($data['course_code'] ?? '')), 3, '0', STR_PAD_LEFT);
+        $courseMonth = trim((string) ($data['course_month'] ?? ''));
         $startDate = trim((string) ($data['start_date'] ?? ''));
         $endDate = trim((string) ($data['end_date'] ?? ''));
 
-        if ($mobcode === '' || $mobcode === '01' || $distCode === '' || $courseCode === '' || $startDate === '' || $endDate === '') {
-            throw new InvalidArgumentException('Partner mobilizer (02+), district, course, start date, and end date are required.');
+        if (!in_array($mobcode, ['02', '03', '04'], true) || $distCode === '' || $courseCode === '' || $startDate === '' || $endDate === '') {
+            throw new InvalidArgumentException('Partner mobilizer (02, 03, or 04), district, course, start date, and end date are required.');
         }
 
         $startDt = DateTimeImmutable::createFromFormat('Y-m-d', $startDate);
         $endDt = DateTimeImmutable::createFromFormat('Y-m-d', $endDate);
         if (!$startDt || !$endDt || $endDt < $startDt) {
             throw new InvalidArgumentException('Invalid start or end date.');
+        }
+
+        if ($courseMonth !== '') {
+            if (preg_match('/^(0?[1-9]|1[0-2])$/', $courseMonth)) {
+                $mm = str_pad($courseMonth, 2, '0', STR_PAD_LEFT);
+                $monthDt = DateTimeImmutable::createFromFormat('Y-m-d', $startDt->format('Y') . '-' . $mm . '-01');
+            } elseif (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $courseMonth)) {
+                $monthDt = DateTimeImmutable::createFromFormat('Y-m-d', $courseMonth . '-01');
+            } else {
+                $monthDt = false;
+            }
+            if (!$monthDt) {
+                throw new InvalidArgumentException('Invalid Course Month selected.');
+            }
+        } else {
+            $monthDt = $startDt;
         }
 
         $pdo = getDbConnection();
@@ -121,6 +156,19 @@ class BatchService
                 throw new RuntimeException('Selected mobilizer is not active.');
             }
 
+            $mdStmt = $pdo->prepare(
+                "SELECT 1
+                 FROM mobilizer m
+                 JOIN mob_addr ma ON ma.adr_id = m.adr_id
+                 WHERE m.mobcode = :mobcode AND m.is_active = 1
+                   AND LPAD(ma.dist_code, 2, '0') = :dist_code
+                 LIMIT 1"
+            );
+            $mdStmt->execute([':mobcode' => $mobcode, ':dist_code' => $distCode]);
+            if (!$mdStmt->fetchColumn()) {
+                throw new RuntimeException("Mobilizer {$mobcode} is not assigned to district {$distCode}.");
+            }
+
             $acStmt = $pdo->prepare(
                 'SELECT 1 FROM mobilizer_course_master
                  WHERE mobcode = :mobcode AND course_code = :course_code AND status = 1 LIMIT 1'
@@ -130,8 +178,8 @@ class BatchService
                 throw new RuntimeException("Mobilizer {$mobcode} is not authorized for course {$courseCode}.");
             }
 
-            $mmyyyy = $startDt->format('mY');
-            $batchMonth = $startDt->format('Y-m-01');
+            $mmyyyy = $monthDt->format('mY');
+            $batchMonth = $monthDt->format('Y-m-01');
 
             $seqStmt = $pdo->prepare(
                 'SELECT COUNT(*) FROM batchcode_master

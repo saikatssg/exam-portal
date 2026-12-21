@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../php/auth/middleware.php';
+require_once __DIR__ . '/../../php/services/MasterService.php';
 require_once __DIR__ . '/../../php/services/ReportService.php';
 require_once __DIR__ . '/../../php/helpers/format.php';
 
@@ -45,7 +46,111 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'sync_
             $pdo->exec($stmtSql);
         }
 
-        flash('success', 'Operational tables (batchcode_master, students, examination, result, payments, pageurl, status_master, pageaccess) synced successfully.');
+        // Upgrade existing students / result / payment_items schema (drop id & student_id, normalize on reg_no)
+        $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+        try {
+            $hasResultSidFk = (bool) $pdo->query(
+                "SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'result'
+                   AND CONSTRAINT_NAME = 'fk_result_sid' AND CONSTRAINT_TYPE = 'FOREIGN KEY'"
+            )->fetchColumn();
+            if ($hasResultSidFk) {
+                $pdo->exec('ALTER TABLE `result` DROP FOREIGN KEY `fk_result_sid`');
+            }
+            if ($pdo->query("SHOW COLUMNS FROM `result` LIKE 'student_id'")->fetchColumn()) {
+                $resDropParts = ['DROP COLUMN `student_id`'];
+                if ($pdo->query("SHOW INDEX FROM `result` WHERE Key_name = 'fk_result_sid'")->fetchColumn()) {
+                    $resDropParts[] = 'DROP INDEX `fk_result_sid`';
+                }
+                $pdo->exec('ALTER TABLE `result` ' . implode(', ', $resDropParts));
+            }
+            if ($pdo->query("SHOW COLUMNS FROM `students` LIKE 'id'")->fetchColumn()) {
+                $pdo->exec('ALTER TABLE `students` MODIFY `id` INT UNSIGNED NOT NULL');
+                $alterParts = [];
+                if ($pdo->query("SHOW INDEX FROM `students` WHERE Key_name = 'PRIMARY'")->fetchColumn()) {
+                    $alterParts[] = 'DROP PRIMARY KEY';
+                }
+                $alterParts[] = 'DROP COLUMN `id`';
+                $alterParts[] = 'ADD PRIMARY KEY (`reg_no`)';
+                if ($pdo->query("SHOW INDEX FROM `students` WHERE Key_name = 'uq_students_reg_no'")->fetchColumn()) {
+                    $alterParts[] = 'DROP INDEX `uq_students_reg_no`';
+                }
+                $pdo->exec('ALTER TABLE `students` ' . implode(', ', $alterParts));
+            } elseif (!$pdo->query("SHOW INDEX FROM `students` WHERE Key_name = 'PRIMARY'")->fetchColumn()) {
+                $alterParts = ['ADD PRIMARY KEY (`reg_no`)'];
+                if ($pdo->query("SHOW INDEX FROM `students` WHERE Key_name = 'uq_students_reg_no'")->fetchColumn()) {
+                    $alterParts[] = 'DROP INDEX `uq_students_reg_no`';
+                }
+                $pdo->exec('ALTER TABLE `students` ' . implode(', ', $alterParts));
+            }
+            if ($pdo->query("SHOW COLUMNS FROM `students` LIKE 'student_id'")->fetchColumn()) {
+                $sidParts = ['DROP COLUMN `student_id`'];
+                if ($pdo->query("SHOW INDEX FROM `students` WHERE Key_name = 'uq_students_student_id'")->fetchColumn()) {
+                    $sidParts[] = 'DROP INDEX `uq_students_student_id`';
+                }
+                $pdo->exec('ALTER TABLE `students` ' . implode(', ', $sidParts));
+            }
+            if (!$pdo->query("SHOW COLUMNS FROM `students` LIKE 'first_name'")->fetchColumn()) {
+                $pdo->exec("ALTER TABLE `students` ADD COLUMN `first_name` VARCHAR(60) NOT NULL DEFAULT '' AFTER `nielit_reg_app_no`, ADD COLUMN `last_name` VARCHAR(60) NOT NULL DEFAULT '' AFTER `first_name`");
+                if ($pdo->query("SHOW COLUMNS FROM `students` LIKE 'full_name'")->fetchColumn()) {
+                    $pdo->exec("UPDATE `students` SET `first_name` = SUBSTRING_INDEX(TRIM(`full_name`), ' ', 1), `last_name` = TRIM(SUBSTRING(TRIM(`full_name`), LENGTH(SUBSTRING_INDEX(TRIM(`full_name`), ' ', 1)) + 1))");
+                }
+            }
+            if ($pdo->query("SHOW COLUMNS FROM `students` LIKE 'full_name'")->fetchColumn()) {
+                $pdo->exec('ALTER TABLE `students` DROP COLUMN `full_name`');
+            }
+            if (!$pdo->query("SHOW COLUMNS FROM `students` LIKE 'father_name'")->fetchColumn()) {
+                $pdo->exec("ALTER TABLE `students` ADD COLUMN `father_name` VARCHAR(255) NOT NULL DEFAULT '' AFTER `last_name`");
+            }
+            if (!$pdo->query("SHOW COLUMNS FROM `students` LIKE 'mother_name'")->fetchColumn()) {
+                $pdo->exec("ALTER TABLE `students` ADD COLUMN `mother_name` VARCHAR(100) NOT NULL DEFAULT '' AFTER `father_name`");
+            }
+            if (!$pdo->query("SHOW COLUMNS FROM `students` LIKE 'email'")->fetchColumn()) {
+                $pdo->exec("ALTER TABLE `students` ADD COLUMN `email` VARCHAR(100) NOT NULL DEFAULT '' AFTER `gender`");
+            }
+            if (!$pdo->query("SHOW COLUMNS FROM `students` LIKE 'district_name'")->fetchColumn()) {
+                $pdo->exec('ALTER TABLE `students` ADD COLUMN `district_name` VARCHAR(100) NULL AFTER `address`');
+                if ($pdo->query("SHOW COLUMNS FROM `students` LIKE 'dist_code'")->fetchColumn()) {
+                    $pdo->exec('UPDATE `students` s LEFT JOIN `district_master` d ON d.`dist_code` = s.`dist_code` SET s.`district_name` = d.`district_name` WHERE s.`district_name` IS NULL');
+                }
+            }
+            if ($pdo->query("SHOW COLUMNS FROM `students` LIKE 'dist_code'")->fetchColumn()) {
+                $pdo->exec('ALTER TABLE `students` DROP COLUMN `dist_code`');
+            }
+            $hasPitemsRegFk = (bool) $pdo->query(
+                "SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'payment_items'
+                   AND CONSTRAINT_NAME = 'fk_pitems_reg' AND CONSTRAINT_TYPE = 'FOREIGN KEY'"
+            )->fetchColumn();
+            if (!$hasPitemsRegFk) {
+                $pitemParts = [];
+                if (!$pdo->query("SHOW INDEX FROM `payment_items` WHERE Key_name = 'idx_pitems_reg'")->fetchColumn()) {
+                    $pitemParts[] = 'ADD KEY `idx_pitems_reg` (`reg_no`)';
+                }
+                $pitemParts[] = 'ADD CONSTRAINT `fk_pitems_reg` FOREIGN KEY (`reg_no`) REFERENCES `students` (`reg_no`)';
+                $pdo->exec('ALTER TABLE `payment_items` ' . implode(', ', $pitemParts));
+            }
+            if (!$pdo->query("SHOW COLUMNS FROM `examination` LIKE 'admit_card_no'")->fetchColumn()) {
+                $pdo->exec('ALTER TABLE `examination` ADD COLUMN `admit_card_no` VARCHAR(50) NULL AFTER `roll_number`');
+            }
+            if (!$pdo->query("SHOW COLUMNS FROM `examination` LIKE 'exam_status'")->fetchColumn()) {
+                $pdo->exec("ALTER TABLE `examination` ADD COLUMN `exam_status` ENUM('PENDING', 'VERIFIED', 'REJECTED') NOT NULL DEFAULT 'VERIFIED' AFTER `attempt_no`");
+            }
+            foreach (['roll_number', 'paper_score', 'total_marks'] as $dropResCol) {
+                if ($pdo->query("SHOW COLUMNS FROM `result` LIKE '{$dropResCol}'")->fetchColumn()) {
+                    $pdo->exec("ALTER TABLE `result` DROP COLUMN `{$dropResCol}`");
+                }
+            }
+            if ($pdo->query("SHOW COLUMNS FROM `examination_history` LIKE 'total_marks'")->fetchColumn()) {
+                $pdo->exec('ALTER TABLE `examination_history` DROP COLUMN `total_marks`');
+            }
+        } finally {
+            $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+        }
+
+        MasterService::removeUnenrolledMobilizers();
+
+        flash('success', 'Operational tables synced and unused records cleaned successfully.');
     } catch (Throwable $e) {
         flash('danger', 'Schema sync failed: ' . $e->getMessage());
     }
@@ -56,13 +161,15 @@ $activeNav = 'dashboard';
 $pageTitle = 'Admin Dashboard';
 require __DIR__ . '/../partials/layout_top.php';
 
-$selectedMonth = $_GET['month'] ?? date('Y-m');
-if (!preg_match('/^\d{4}-\d{2}$/', $selectedMonth)) {
-    $selectedMonth = date('Y-m');
-}
+$dashFilter = ReportService::resolveDashboardFilter($_GET);
+$dashLookups = ['batches' => [], 'courses' => []];
+$breakdownRows = [];
 
 $schemaError = null;
 $legacyTables = [];
+$unenrolledMobs = [];
+$studentsNeedsMigration = false;
+$pitemsMissingRegFk = false;
 try {
     $pdoCheck = getDbConnection();
     foreach (['centers', 'mobilizer_status', 'users', 'certificates', 'batches'] as $lt) {
@@ -70,29 +177,77 @@ try {
             $legacyTables[] = $lt;
         }
     }
-    $kpis = ReportService::getDashboardKpis($selectedMonth);
+    if ($pdoCheck->query("SHOW TABLES LIKE 'students'")->fetchColumn()) {
+        $studentsNeedsMigration = (bool) $pdoCheck->query("SHOW COLUMNS FROM `students` LIKE 'id'")->fetchColumn()
+            || (bool) $pdoCheck->query("SHOW COLUMNS FROM `students` LIKE 'student_id'")->fetchColumn()
+            || (bool) $pdoCheck->query("SHOW COLUMNS FROM `students` LIKE 'full_name'")->fetchColumn()
+            || (bool) $pdoCheck->query("SHOW COLUMNS FROM `students` LIKE 'dist_code'")->fetchColumn()
+            || !(bool) $pdoCheck->query("SHOW COLUMNS FROM `students` LIKE 'first_name'")->fetchColumn()
+            || !(bool) $pdoCheck->query("SHOW COLUMNS FROM `students` LIKE 'district_name'")->fetchColumn();
+    }
+    if (!$studentsNeedsMigration && $pdoCheck->query("SHOW TABLES LIKE 'result'")->fetchColumn()) {
+        $studentsNeedsMigration = (bool) $pdoCheck->query("SHOW COLUMNS FROM `result` LIKE 'student_id'")->fetchColumn()
+            || (bool) $pdoCheck->query("SHOW COLUMNS FROM `result` LIKE 'paper_score'")->fetchColumn()
+            || (bool) $pdoCheck->query("SHOW COLUMNS FROM `result` LIKE 'total_marks'")->fetchColumn()
+            || (bool) $pdoCheck->query("SHOW COLUMNS FROM `result` LIKE 'roll_number'")->fetchColumn();
+    }
+    if ($pdoCheck->query("SHOW TABLES LIKE 'payment_items'")->fetchColumn()) {
+        $pitemsMissingRegFk = !(bool) $pdoCheck->query(
+            "SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'payment_items'
+               AND CONSTRAINT_NAME = 'fk_pitems_reg' AND CONSTRAINT_TYPE = 'FOREIGN KEY'"
+        )->fetchColumn();
+    }
+    if (!$studentsNeedsMigration && $pdoCheck->query("SHOW TABLES LIKE 'examination'")->fetchColumn()) {
+        $studentsNeedsMigration = !(bool) $pdoCheck->query("SHOW COLUMNS FROM `examination` LIKE 'admit_card_no'")->fetchColumn()
+            || !(bool) $pdoCheck->query("SHOW COLUMNS FROM `examination` LIKE 'exam_status'")->fetchColumn()
+            || !(bool) $pdoCheck->query("SHOW TABLES LIKE 'examination_history'")->fetchColumn();
+    }
+    $unenrolledMobs = MasterService::findUnenrolledMobilizers();
+    $dashLookups = ReportService::getDashboardLookups();
+    $kpis = ReportService::getDashboardKpis($dashFilter);
+    $breakdownRows = ReportService::getDashboardBreakdown($dashFilter);
     $charts = ReportService::getChartDatasets();
 } catch (PDOException $e) {
     if ($e->getCode() !== '42S02') {
         throw $e;
     }
     $schemaError = $e->getMessage();
-    $kpis = ['month' => $selectedMonth, 'registered' => 0, 'exam_appeared' => 0, 'passed' => 0, 'failed' => 0, 'hq_claim' => 0.0, 'mobilizer_payout' => 0.0];
+    $kpis = [
+        'month' => $dashFilter['month'],
+        'period_label' => $dashFilter['label'],
+        'registered' => 0,
+        'exam_appeared' => 0,
+        'passed' => 0,
+        'failed' => 0,
+        'absent' => 0,
+        'reappear' => 0,
+        'reappear_attempts' => 0,
+        'reappear_pending' => 0,
+        'hq_claim' => 0.0,
+        'mobilizer_payout' => 0.0,
+    ];
     $charts = ['districts' => [], 'mobilizers' => [], 'mobilizer_monthly' => []];
 }
 ?>
 
-<?php if ($schemaError !== null || $legacyTables !== []): ?>
+<?php if ($schemaError !== null || $legacyTables !== [] || $unenrolledMobs !== [] || $studentsNeedsMigration || $pitemsMissingRegFk): ?>
 <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-3">
     <div>
         <?php if ($legacyTables !== []): ?>
             <strong>Unused legacy table(s) detected in <code>exam_portal</code>: <code><?= e(implode(', ', $legacyTables)) ?></code>.</strong>
             These tables are not used (all partners/centers and admins are stored in <code>mobilizer</code>) and should be deleted.
+        <?php elseif ($studentsNeedsMigration || $pitemsMissingRegFk): ?>
+            <strong>Schema update required on <code>students</code> / <code>result</code> / <code>payment_items</code>:</strong>
+            Normalize student keys on <code>reg_no</code> (<code>PRIMARY KEY</code>), drop redundant <code>id</code> / <code>student_id</code> columns, and enforce <code>payment_items.reg_no</code> foreign key.
+        <?php elseif ($unenrolledMobs !== []): ?>
+            <strong>Unenrolled mobilizer record(s) found:</strong>
+            <code><?= e(implode(', ', array_map(static fn(array $r) => $r['pro_name'] . ' (' . $r['mobcode'] . ')', $unenrolledMobs))) ?></code>.
         <?php else: ?>
             <strong>Extended operational tables are not yet synced in <code>exam_portal</code>.</strong>
         <?php endif; ?>
         <div class="small text-muted mt-1">
-            Clicking the button removes unused tables and ensures <code>batchcode_master</code>, <code>students</code>, <code>examination</code>, <code>result</code>, <code>payments</code>, <code>pageurl</code>, <code>status_master</code>, and <code>pageaccess</code> are synced (preserving all 7 <code>exam_portal.sql</code> tables).
+            Clicking the button removes unused tables/unenrolled records and ensures <code>batchcode_master</code>, <code>students</code>, <code>examination</code>, <code>result</code>, <code>payments</code>, <code>pageurl</code>, <code>status_master</code>, and <code>pageaccess</code> are synced.
         </div>
         <?php if ($schemaError !== null): ?>
             <div class="small text-muted mt-1 mono"><?= e($schemaError) ?></div>
@@ -102,63 +257,25 @@ try {
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="sync_schema">
         <button type="submit" class="btn btn-navy btn-sm fw-semibold text-nowrap">
-            Delete Unused Tables &amp; Sync Schema
+            Clean &amp; Sync Database
         </button>
     </form>
 </div>
 <?php endif; ?>
 
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
         <h3 class="mb-0 fw-bold" style="color:#0F2340">NIELIT Kolkata — Admin Dashboard</h3>
         <div class="text-muted small">
-            Monthly Snapshot (<?= e(date('F Y', strtotime($selectedMonth . '-01'))) ?>) · West Bengal District Operations
+            <?= e((string) ($kpis['period_label'] ?? $dashFilter['label'])) ?> · West Bengal District Operations
         </div>
     </div>
-    <form method="get" class="d-flex gap-2 align-items-center">
-        <input type="month" name="month" class="form-control form-control-sm" value="<?= e($selectedMonth) ?>">
-        <button type="submit" class="btn btn-sm btn-teal">Filter</button>
-    </form>
 </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-md-4 col-xl-2">
-        <div class="kpi-tile">
-            <div class="kpi-value" style="color:#0A7EA4"><?= e((string) $kpis['registered']) ?></div>
-            <div class="kpi-label">Students Registered</div>
-        </div>
-    </div>
-    <div class="col-md-4 col-xl-2">
-        <div class="kpi-tile amber">
-            <div class="kpi-value" style="color:#D4860A"><?= e((string) $kpis['exam_appeared']) ?></div>
-            <div class="kpi-label">Exam Appeared (Verified)</div>
-        </div>
-    </div>
-    <div class="col-md-4 col-xl-2">
-        <div class="kpi-tile green">
-            <div class="kpi-value" style="color:#1A7A4A"><?= e((string) $kpis['passed']) ?></div>
-            <div class="kpi-label">Passed This Month</div>
-        </div>
-    </div>
-    <div class="col-md-4 col-xl-2">
-        <div class="kpi-tile red">
-            <div class="kpi-value" style="color:#B52A2A"><?= e((string) $kpis['failed']) ?></div>
-            <div class="kpi-label">Failed / Reappear Pending</div>
-        </div>
-    </div>
-    <div class="col-md-4 col-xl-2">
-        <div class="kpi-tile navy">
-            <div class="kpi-value" style="color:#0F2340"><?= e(format_inr((float) ($kpis['hq_claim'] ?? 0))) ?></div>
-            <div class="kpi-label">NIELIT HQ Claim (Net)</div>
-        </div>
-    </div>
-    <div class="col-md-4 col-xl-2">
-        <div class="kpi-tile">
-            <div class="kpi-value" style="color:#0A7EA4"><?= e(format_inr((float) $kpis['mobilizer_payout'])) ?></div>
-            <div class="kpi-label">Total Mobilizer Payout</div>
-        </div>
-    </div>
-</div>
+<?php
+$isAdminDash = true;
+require __DIR__ . '/../partials/dashboard_analytics.php';
+?>
 
 <div class="row g-3 mb-4">
     <div class="col-12">

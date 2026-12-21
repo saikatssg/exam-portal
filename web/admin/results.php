@@ -88,7 +88,7 @@ $summaries = ResultService::getSummaries();
             </div>
             <div class="table-responsive">
                 <table class="table table-sm table-hover align-middle mb-0 table-nielit">
-                    <thead><tr><th>Exam ID</th><th>Reg No</th><th>Candidate</th><th>Marks</th><th>Attempt / Reappear</th><th>Status</th><th>Fee By</th></tr></thead>
+                    <thead><tr><th>Exam ID</th><th>Application No</th><th>Reg No</th><th>Candidate</th><th>Attempt / Reappear</th><th>Status</th><th>Fee By</th></tr></thead>
                     <tbody>
                         <?php if ($results === []): ?>
                             <tr><td colspan="7" class="text-center text-muted py-4">No results found.</td></tr>
@@ -96,9 +96,9 @@ $summaries = ResultService::getSummaries();
                             <?php foreach ($results as $r): ?>
                                 <tr>
                                     <td class="mono small"><?= e($r['exam_id']) ?></td>
+                                    <td class="mono small"><?= e($r['application_number']) ?></td>
                                     <td class="mono small"><?= e($r['reg_no']) ?></td>
                                     <td><?= e($r['full_name']) ?><div class="small text-muted"><?= e($r['course_name']) ?></div></td>
-                                    <td class="mono"><?= e((string) $r['total_marks']) ?></td>
                                     <td class="small">#<?= (int) $r['attempt_no'] ?> (Fails: <?= (int) $r['reappear_count'] ?>)</td>
                                     <td><span class="badge bg-<?= $r['result_status'] === 'PASS' ? 'success' : 'danger' ?>"><?= e($r['result_status']) ?></span></td>
                                     <td><span class="badge bg-<?= $r['fee_paid_by'] === 'HQ' ? 'info text-dark' : 'warning text-dark' ?>"><?= e($r['fee_paid_by']) ?></span></td>

@@ -36,8 +36,10 @@ $activePgIds = $navMap[$activeNav] ?? [];
     <title><?= e($pageTitle) ?> — NIELIT Kolkata Exam Portal</title>
     <link rel="icon" type="image/png" href="<?= e(app_url('images/nielit_bgremove_fav.png')) ?>">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="<?= e(app_url('fonts/fontawesome.css')) ?>">
+    <link rel="stylesheet" href="<?= e(app_url('fonts/light.css')) ?>">
+    <link rel="stylesheet" href="<?= e(app_url('fonts/sharp-light.css')) ?>">
+    <link rel="stylesheet" href="<?= e(app_url('fonts/solid.css')) ?>">
     <link rel="stylesheet" href="<?= e(app_url('css/theme.css')) ?>">
 </head>
 <body>
@@ -49,7 +51,7 @@ $activePgIds = $navMap[$activeNav] ?? [];
     </a>
     <div class="ms-auto d-flex align-items-center gap-3 text-white">
         <a href="<?= e(app_url('index.php')) ?>" class="btn btn-sm btn-outline-light d-none d-md-inline-flex align-items-center gap-1">
-            <i class="fa-solid fa-house"></i> Public Home
+            <i class="fa-light fa-house"></i> Public Home
         </a>
         <div class="text-end d-none d-sm-block">
             <div class="small fw-semibold"><?= e($authUser['name']) ?></div>
@@ -65,7 +67,7 @@ $activePgIds = $navMap[$activeNav] ?? [];
         <form method="post" action="<?= e(app_url('index.php?action=logout')) ?>" class="m-0">
             <?= csrf_field() ?>
             <button type="submit" class="btn btn-sm btn-outline-light">
-                <i class="bi bi-box-arrow-right"></i> Logout
+                <i class="fa-light fa-right-from-bracket me-1"></i> Logout
             </button>
         </form>
     </div>
@@ -80,7 +82,7 @@ $activePgIds = $navMap[$activeNav] ?? [];
                 </div>
                 <nav class="nav flex-column mt-2">
                     <a class="nav-link <?= $activeNav === 'dashboard' ? 'active' : '' ?>" href="<?= e($homeLink) ?>">
-                        <i class="bi bi-speedometer2 me-2"></i>Dashboard
+                        <i class="fa-light fa-gauge-high me-2"></i>Dashboard
                     </a>
                     <?php if (is_admin()): ?>
                         <?php foreach ($sidebarSections as $sec): ?>
@@ -91,7 +93,7 @@ $activePgIds = $navMap[$activeNav] ?? [];
                                     type="button" data-bs-toggle="collapse" data-bs-target="#<?= e($collapseId) ?>"
                                     aria-expanded="true" aria-controls="<?= e($collapseId) ?>">
                                 <span class="small text-uppercase" style="font-size:0.72rem;letter-spacing:.05em;"><?= e($sec['label']) ?></span>
-                                <i class="bi bi-chevron-down small"></i>
+                                <i class="fa-light fa-chevron-down small"></i>
                             </button>
                             <div class="collapse show" id="<?= e($collapseId) ?>">
                                 <?php foreach ($sec['items'] as $dp): ?>

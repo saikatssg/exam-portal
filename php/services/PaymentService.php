@@ -347,23 +347,109 @@ class PaymentService
         }
 
         $itemsStmt = $pdo->prepare(
-            'SELECT pi.*, s.full_name, s.student_id, r.application_number
+            "SELECT pi.*, s.nielit_reg_no,
+                    TRIM(CONCAT(s.first_name, ' ', COALESCE(s.last_name, ''))) AS full_name,
+                    r.application_number
              FROM payment_items pi
              JOIN students s ON s.reg_no = pi.reg_no
              JOIN result r ON r.result_id = pi.result_id
              WHERE pi.payment_id = :id
-             ORDER BY pi.reg_no ASC, pi.attempt_no ASC'
+             ORDER BY pi.reg_no ASC, pi.attempt_no ASC"
         );
         $itemsStmt->execute([':id' => $paymentId]);
         $voucher['items'] = $itemsStmt->fetchAll();
 
+        self::enrichVoucherBreakdown($voucher);
+
         return $voucher;
+    }
+
+    /**
+     * Builds formula strings per candidate and grouped Passed vs Failed/Absent summary totals.
+     */
+    private static function enrichVoucherBreakdown(array &$voucher): void
+    {
+        $isHq = $voucher['voucher_type'] === 'NIELIT';
+        $duration = (int) ($voucher['duration'] ?? 0);
+        $rules = fee_rules_for_duration($duration);
+
+        $passed = ['count' => 0, 'course' => 0.0, 'reg' => 0.0, 'exam' => 0.0, 'net' => 0.0];
+        $failed = ['count' => 0, 'course' => 0.0, 'reg' => 0.0, 'deduction' => 0.0, 'net' => 0.0];
+
+        foreach ($voucher['items'] as &$it) {
+            $isPass = $it['result_status'] === 'PASS';
+            $isFirst = ((int) $it['attempt_no']) <= 1;
+            $cFee = (float) $it['course_fee'];
+            $rFee = (float) $it['reg_fee'];
+            $eFee = (float) $it['exam_fee'];
+            $ded = (float) $it['exam_deduction'];
+            $net = (float) $it['net_amount'];
+
+            if ($isHq) {
+                if ($isPass && $isFirst) {
+                    $it['formula'] = "{$duration}h × ₹52.50 + ₹" . number_format($eFee, 2) . ' Exam + ₹' . number_format($rFee, 2) . ' Reg';
+                } elseif ($isPass) {
+                    $it['formula'] = "{$duration}h × ₹52.50 × 70% + ₹" . number_format($eFee, 2) . ' Exam + ₹0.00 Reg';
+                } elseif ($isFirst) {
+                    $it['formula'] = "{$duration}h × ₹52.50 × 30% + ₹" . number_format($rFee, 2) . ' Reg (No Exam Fee)';
+                } else {
+                    $it['formula'] = '₹0.00 Course + ₹0.00 Reg (No Exam Fee)';
+                }
+            } else {
+                if ($isPass) {
+                    $it['formula'] = "{$duration}h × ₹20.00";
+                } else {
+                    $it['formula'] = '₹0.00 Claim − ₹' . number_format($ded, 2) . ' Exam Fee';
+                }
+            }
+
+            if ($isPass) {
+                $passed['count']++;
+                $passed['course'] += $cFee;
+                $passed['reg'] += $rFee;
+                $passed['exam'] += $eFee;
+                $passed['net'] += $net;
+            } else {
+                $failed['count']++;
+                $failed['course'] += $cFee;
+                $failed['reg'] += $rFee;
+                $failed['deduction'] += $ded;
+                $failed['net'] += $net;
+            }
+        }
+        unset($it);
+
+        $perPassHqCourse = round($duration * $rules['hq_rate'], 2);
+        $perPassHqTotal = round($perPassHqCourse + $rules['exam_fee'] + $rules['reg_fee'], 2);
+        $perFailHqCourse = round($perPassHqCourse * 0.30, 2);
+        $perFailHqTotal = round($perFailHqCourse + $rules['reg_fee'], 2);
+        $perPassMobCourse = round($duration * $rules['mob_rate'], 2);
+
+        $voucher['summary'] = [
+            'duration' => $duration,
+            'rules' => $rules,
+            'rates' => [
+                'hq_pass_course' => $perPassHqCourse,
+                'hq_pass_total' => $perPassHqTotal,
+                'hq_fail_course' => $perFailHqCourse,
+                'hq_fail_total' => $perFailHqTotal,
+                'mob_pass_course' => $perPassMobCourse,
+            ],
+            'passed' => array_map(static fn($v) => is_int($v) ? $v : round((float) $v, 2), $passed),
+            'failed' => array_map(static fn($v) => is_int($v) ? $v : round((float) $v, 2), $failed),
+        ];
     }
 
     public static function streamVoucherPdf(int $paymentId): never
     {
         $v = self::getVoucherWithItems($paymentId);
         $isHq = $v['voucher_type'] === 'NIELIT';
+        $sum = $v['summary'];
+        $dur = (int) $sum['duration'];
+        $rules = $sum['rules'];
+        $rates = $sum['rates'];
+        $passed = $sum['passed'];
+        $failed = $sum['failed'];
         $title = $isHq ? 'NIELIT KOLKATA — HQ CLAIM PAYMENT VOUCHER' : 'NIELIT KOLKATA — MOBILIZER PAYMENT VOUCHER';
 
         $rowsHtml = '';
@@ -372,9 +458,12 @@ class PaymentService
             $rowsHtml .= '<tr>'
                 . '<td>' . ($i++) . '</td>'
                 . '<td class="mono">' . e($it['reg_no']) . '</td>'
+                . '<td class="mono">' . e($it['nielit_reg_no'] ?: '-') . '</td>'
                 . '<td>' . e($it['full_name']) . '</td>'
-                . '<td style="text-align:center">' . e((string) $it['attempt_no']) . '</td>'
+                . '<td class="mono">' . e($it['application_number'] ?: '-') . '</td>'
+                . '<td style="text-align:center">#' . e((string) $it['attempt_no']) . '</td>'
                 . '<td>' . e($it['result_status']) . '</td>'
+                . '<td style="font-size:8px;color:#334155">' . e($it['formula']) . '</td>'
                 . '<td class="num">' . number_format((float) $it['course_fee'], 2) . '</td>'
                 . ($isHq
                     ? '<td class="num">' . number_format((float) $it['reg_fee'], 2) . '</td>'
@@ -384,20 +473,59 @@ class PaymentService
                 . '</tr>';
         }
 
+        if ($isHq) {
+            $leftBox = '
+                <div class="sum-title sum-pass">A. Passed Candidates Summary (' . (int) $passed['count'] . ')</div>
+                <div class="sum-line">Per Candidate: <strong>' . $dur . 'h × ₹52.50</strong> (₹' . number_format($rates['hq_pass_course'], 2) . ') + Exam (₹' . number_format($rules['exam_fee'], 2) . ') + Regn (₹' . number_format($rules['reg_fee'], 2) . ') = <strong>₹' . number_format($rates['hq_pass_total'], 2) . '</strong></div>
+                <div class="sum-line">Course Charges (' . $dur . 'h × ₹52.50): <span class="mono">₹' . number_format($passed['course'], 2) . '</span></div>
+                <div class="sum-line">+ Exam Charges: <span class="mono">₹' . number_format($passed['exam'], 2) . '</span></div>
+                <div class="sum-line">+ Registration Charges: <span class="mono">₹' . number_format($passed['reg'], 2) . '</span></div>
+                <div class="sum-line">Number of Candidates Passed: <strong>' . (int) $passed['count'] . '</strong></div>
+                <div class="sum-sub sum-pass">Passed Subtotal Payable: <span class="mono">₹' . number_format($passed['net'], 2) . '</span></div>';
+
+            $rightBox = '
+                <div class="sum-title sum-fail">B. Failed / Absent Candidates Summary (' . (int) $failed['count'] . ')</div>
+                <div class="sum-line">Per Candidate: <strong>' . $dur . 'h × ₹52.50 × 30%</strong> (₹' . number_format($rates['hq_fail_course'], 2) . ') + Regn (₹' . number_format($rules['reg_fee'], 2) . ') + Exam (₹0.00) = <strong>₹' . number_format($rates['hq_fail_total'], 2) . '</strong></div>
+                <div class="sum-line">Course Charges (' . $dur . 'h × ₹52.50 × 30%): <span class="mono">₹' . number_format($failed['course'], 2) . '</span></div>
+                <div class="sum-line">+ Registration Charges: <span class="mono">₹' . number_format($failed['reg'], 2) . '</span></div>
+                <div class="sum-line">+ Exam Fees: <span class="mono">₹0.00 (No Exam Fees)</span></div>
+                <div class="sum-line">Number of Candidates Failed / Absent: <strong>' . (int) $failed['count'] . '</strong></div>
+                <div class="sum-sub">Failed / Absent Subtotal Payable: <span class="mono">₹' . number_format($failed['net'], 2) . '</span></div>';
+        } else {
+            $leftBox = '
+                <div class="sum-title sum-pass">A. Passed Candidates Summary (' . (int) $passed['count'] . ')</div>
+                <div class="sum-line">Per Candidate: <strong>' . $dur . 'h × ₹20.00</strong> = <strong>₹' . number_format($rates['mob_pass_course'], 2) . '</strong></div>
+                <div class="sum-line">Number of Candidates Passed: <strong>' . (int) $passed['count'] . '</strong></div>
+                <div class="sum-sub sum-pass">Total Passed Course Claim: <span class="mono">₹' . number_format($passed['course'], 2) . '</span></div>';
+
+            $rightBox = '
+                <div class="sum-title sum-fail">B. Failed / Absent Deductions (' . (int) $failed['count'] . ')</div>
+                <div class="sum-line">Course Claim: <span class="mono">₹0.00 (No Claim)</span></div>
+                <div class="sum-line">Exam Fee Deduction: <strong>' . (int) $failed['count'] . ' × ₹' . number_format($rules['exam_fee'], 2) . '</strong></div>
+                <div class="sum-sub sum-fail">Total Exam Fees Deduction: <span class="mono">-₹' . number_format($failed['deduction'], 2) . '</span></div>';
+        }
+
         $html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
-            body{font-family:DejaVu Sans,sans-serif;font-size:10.5px;color:#1A2440}
-            .hdr{background:#0F2340;color:#fff;padding:14px 18px;border-bottom:4px solid #0A7EA4}
-            .hdr h2{margin:0;font-size:14px}
-            .sub{font-size:10px;color:#CBD5E8;margin-top:3px}
-            .box{background:#F0F4F9;border-left:4px solid #0A7EA4;padding:9px 12px;margin:10px 0}
-            table{width:100%;border-collapse:collapse;margin-top:8px}
-            th{background:#0F2340;color:#fff;padding:6px;font-size:9.5px;text-align:left}
-            td{padding:5px 6px;border-bottom:1px solid #CBD5E8;font-size:9.5px}
+            body{font-family:DejaVu Sans,sans-serif;font-size:10px;color:#1A2440}
+            .hdr{background:#0F2340;color:#fff;padding:12px 16px;border-bottom:4px solid #0A7EA4}
+            .hdr h2{margin:0;font-size:13.5px}
+            .sub{font-size:9.5px;color:#CBD5E8;margin-top:3px}
+            .box{background:#F0F4F9;border-left:4px solid #0A7EA4;padding:8px 12px;margin:10px 0;font-size:9.5px}
+            table.items{width:100%;border-collapse:collapse;margin-top:8px}
+            table.items th{background:#0F2340;color:#fff;padding:5px;font-size:8.5px;text-align:left}
+            table.items td{padding:4.5px 5px;border-bottom:1px solid #CBD5E8;font-size:8.5px}
             .num{text-align:right;font-family:DejaVu Sans Mono,monospace}
             .mono{font-family:DejaVu Sans Mono,monospace}
-            .summary{margin-top:12px;width:48%;margin-left:auto;border:1px solid #CBD5E8}
-            .summary td{padding:5px 8px}
-            .total-row{background:#0F2340;color:#fff;font-weight:bold}
+            table.sum-grid{width:100%;border-collapse:separate;border-spacing:8px 0;margin:12px -8px 0}
+            td.sum-card{width:50%;vertical-align:top;border:1px solid #CBD5E8;background:#FFFFFF;padding:8px 10px;border-radius:4px}
+            .sum-title{font-weight:bold;font-size:9.5px;margin-bottom:5px}
+            .sum-pass{color:#1A7A4A}
+            .sum-fail{color:#B52A2A}
+            .sum-line{font-size:8.5px;color:#334155;margin-bottom:3px;line-height:1.35}
+            .sum-sub{font-weight:bold;font-size:9.5px;border-top:1px solid #CBD5E8;padding-top:5px;margin-top:5px}
+            .grand-total{margin-top:10px;background:#0F2340;color:#fff;padding:8px 12px;font-weight:bold;font-size:11px;border-radius:4px}
+            .grand-total table{width:100%;border-collapse:collapse}
+            .grand-total td{color:#fff;font-size:11px;border:none;padding:0}
         </style></head><body>
         <div class="hdr">
             <h2>' . e($title) . '</h2>
@@ -412,9 +540,9 @@ class PaymentService
             <strong>Mobilizer:</strong> ' . e($v['mobilizer_name']) . ' (' . e($v['orgname']) . ') &nbsp;|&nbsp;
             <strong>District:</strong> ' . e($v['district_name']) . '
         </div>
-        <table>
+        <table class="items">
             <thead><tr>
-                <th>#</th><th>Reg No</th><th>Student Name</th><th>Att.</th><th>Result</th>
+                <th>#</th><th>Reg No</th><th>NIELIT Regn No</th><th>Candidate</th><th>NIELIT Exam App ID</th><th>Att.</th><th>Result</th><th>Formula Breakdown</th>
                 <th style="text-align:right">Course Fee (₹)</th>'
                 . ($isHq
                     ? '<th style="text-align:right">Reg Fee (₹)</th><th style="text-align:right">Exam Fee (₹)</th>'
@@ -423,16 +551,19 @@ class PaymentService
             </tr></thead>
             <tbody>' . $rowsHtml . '</tbody>
         </table>
-        <table class="summary">
-            <tr><td>Passed / Failed+Absent</td><td class="num">' . (int) $v['passed_count'] . ' / ' . (int) $v['failed_count'] . '</td></tr>
-            <tr><td>Course Fee Total</td><td class="num">₹' . number_format((float) $v['course_fee_total'], 2) . '</td></tr>'
-            . ($isHq
-                ? '<tr><td>Reg Fee Total</td><td class="num">₹' . number_format((float) $v['reg_fee_total'], 2) . '</td></tr>
-                   <tr><td>Exam Fee Total (HQ)</td><td class="num">₹' . number_format((float) $v['exam_fee_total'], 2) . '</td></tr>'
-                : '<tr><td>Reappear / Fail Exam Deduction</td><td class="num" style="color:#B52A2A">-₹' . number_format((float) $v['reappear_deduction'], 2) . '</td></tr>')
-            . '<tr class="total-row"><td>Net Claimable</td><td class="num">₹' . number_format((float) $v['net_claimable'], 2) . '</td></tr>
+        <table class="sum-grid">
+            <tr>
+                <td class="sum-card">' . $leftBox . '</td>
+                <td class="sum-card">' . $rightBox . '</td>
+            </tr>
         </table>
-        <p style="margin-top:26px;font-size:9.5px;color:#4A5568">
+        <div class="grand-total">
+            <table><tr>
+                <td>Total Payable / Net Claimable Amount</td>
+                <td class="num">₹' . number_format((float) $v['net_claimable'], 2) . '</td>
+            </tr></table>
+        </div>
+        <p style="margin-top:20px;font-size:9px;color:#4A5568">
             Generated by: ' . e($v['generated_by']) . ' on ' . e($v['generated_at'])
             . ($v['approved_by'] ? ' · Approved by: ' . e($v['approved_by']) . ' on ' . e($v['approved_at']) : '') . '
         </p>
@@ -442,10 +573,17 @@ class PaymentService
         $options->set('defaultFont', 'DejaVu Sans');
         $dompdf = new Dompdf($options);
         $dompdf->loadHtml($html);
-        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->setPaper('A4', 'landscape');
         $dompdf->render();
-        $safeCode = str_replace('/', '_', $v['payment_code']);
-        $dompdf->stream("voucher_{$safeCode}.pdf", ['Attachment' => true]);
+        $dompdf->stream(self::formatVoucherFilename($v), ['Attachment' => true]);
         exit;
+    }
+
+    public static function formatVoucherFilename(array $voucher): string
+    {
+        $prefix = ($voucher['voucher_type'] ?? '') === 'NIELIT' ? 'nielit' : 'mobilizer';
+        $batch = preg_replace('/[^A-Za-z0-9_-]/', '', batch_code_compact((string) ($voucher['batch_code'] ?? '')));
+        $monthYear = date('M_Y');
+        return "{$prefix}_{$batch}_{$monthYear}.pdf";
     }
 }

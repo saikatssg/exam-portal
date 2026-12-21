@@ -27,9 +27,9 @@
 
 ### 2. Operational & Dynamic Navigation Tables (`db/schema_extended.sql`)
 - `batchcode_master` — Generated batch codes (`ACTIVE` / `CLOSED`)
-- `students` — Dual keys (`reg_no`, `student_id`), AES-256-CBC encrypted `aadhaar_no`, HMAC-SHA256 `aadhaar_hash`, and `biometric_status`
+- `students` — Primary key `reg_no`, AES-256-CBC encrypted `aadhaar_no`, HMAC-SHA256 `aadhaar_hash`, and `biometric_status`
 - `examination` — Verified exam admit list (`EID-` + NIELIT `application_number`)
-- `result` — Paper-wise JSON marks, `total_marks`, `result_status` (`PASS`/`FAIL`/`ABSENT`), `reappear_flag`, `reappear_count`, `fee_paid_by`
+- `result` — `result_status` (`PASS`/`FAIL`/`ABSENT`), `reappear_flag`, `reappear_count`, `fee_paid_by` (keyed by `application_number` / `exam_id` / `reg_no`)
 - `payments` & `payment_items` — Dual monthly NIELIT HQ & Mobilizer vouchers (`DRAFT` → `APPROVED` → `SUBMITTED`)
 - `pageurl`, `pageaccess`, `status_master` — Role-scoped dynamic navigation matrix and status lookup codes
 
@@ -43,7 +43,7 @@
   - **Guest (Public):** Sees `Home`, `About Us`, `Services`, `Contact Us`, plus the Login modal on `index.php`.
   - **Admin (`01`):** Full privilege across all `pageurl` items, grouped into component dropdowns (`Operations`, `Exam & Results`, `Finance & Reports`, `Administration`).
   - **Mobilizer (`02`):** Strictly scoped via `scopeMobilizerQuery()` (`mobcode`) and `pageaccess` (`Batches`, `Student Info`, `Results` by default).
-- **M1 — Batch Code Generation:** `MobCode(2) + DistCode(2) + CourseCode(3) + MMYYYY(6) + "/" + SeqNo(2)` (e.g. `0401018112026/01`)
+- **M1 — Batch Code Generation:** `MobCode(2) + DistCode(2) + CourseCode(3) + MMYYYY(6) + SeqNo(2)` (e.g. `031800111202501`)
 - **M2 — Student Registration & Biometric Verify:** 15-column `.xlsx` upload with preview validation, AES-256-CBC Aadhaar encryption, and manual Admin verification toggle (`PENDING` / `VERIFIED` / `REJECTED`)
 - **M3 — Examination & Reappear:** Only `VERIFIED` students receive `EID-` exam IDs and enter `examination`
 - **M4 — Result Processing:** Transactional `.xlsx` upload updating reappear counts and `fee_paid_by` (`HQ` on `PASS`, `MOBILIZER` on `FAIL`/`ABSENT`)
@@ -95,7 +95,7 @@ flowchart TD
     P3 -->|"INSERT EID- + application_number"| DS_E[("examination")]
 
     DS_E -->|"exam_id & application_number"| P4["4.0 Result Processing & Reappear (ResultService)"]
-    P4 -->|"JSON paper_score, PASS/FAIL/ABSENT, reappear_count, fee_paid_by"| DS_R[("result")]
+    P4 -->|"PASS/FAIL/ABSENT, reappear_count, fee_paid_by"| DS_R[("result")]
     DS_R -->|"Failed Candidates (attempt + 1)"| P3
 
     DS_R -->|"Result Items & Attempts"| P5["5.0 Dual Payment Voucher Engine (PaymentService)"]
@@ -132,12 +132,15 @@ erDiagram
     batchcode_master ||--o{ students : "enrolls"
     batchcode_master ||--o{ examination : "conducts"
     students ||--o{ examination : "admitted via reg_no"
+    students ||--o{ examination_history : "traces attempts"
+    batchcode_master ||--o{ examination_history : "archives batch"
     students ||--o{ result : "scores for"
     examination ||--o| result : "evaluates"
 
     batchcode_master ||--o{ payments : "billed under"
     payments ||--o{ payment_items : "contains lines"
     result ||--o{ payment_items : "settles item"
+    students ||--o{ payment_items : "tracks reg_no"
 
     district_master {
         varchar dist_code
@@ -213,12 +216,15 @@ erDiagram
         enum status
     }
     students {
-        int id PK
-        varchar reg_no UK
-        varchar student_id UK
+        varchar reg_no PK
         varchar batch_code FK
-        varchar full_name
+        varchar first_name
+        varchar last_name
+        varchar father_name
+        varchar mother_name
         date dob
+        varchar email
+        varchar district_name
         varchar aadhaar_no
         char aadhaar_hash
         enum biometric_status
@@ -227,18 +233,27 @@ erDiagram
         varchar exam_id PK
         varchar reg_no FK
         varchar application_number UK
-        varchar roll_number
+        varchar admit_card_no
         varchar batch_code FK
         tinyint attempt_no
+        enum exam_status
+    }
+    examination_history {
+        int history_id PK
+        varchar exam_id
+        varchar reg_no FK
+        varchar batch_code FK
+        tinyint attempt_no
+        varchar application_number
+        varchar admit_card_no
+        enum exam_status
+        enum result_status
     }
     result {
         int result_id PK
         varchar reg_no FK
         varchar application_number FK
         varchar exam_id UK,FK
-        varchar student_id FK
-        json paper_score
-        decimal total_marks
         enum result_status
         tinyint attempt_no
         tinyint reappear_flag
@@ -259,7 +274,7 @@ erDiagram
         int item_id PK
         int payment_id FK
         int result_id FK
-        varchar reg_no
+        varchar reg_no FK
         enum result_status
         decimal course_fee
         decimal reg_fee

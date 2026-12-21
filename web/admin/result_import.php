@@ -11,19 +11,20 @@ if (($_GET['download'] ?? '') === 'template') {
     ResultService::outputSampleTemplate((string) ($_GET['batch_code'] ?? ''));
 }
 
-$activeNav = 'result_import';
-$pageTitle = 'M4 · Result Import';
-require __DIR__ . '/../partials/layout_top.php';
-
 $preview = null;
 $batchCode = trim((string) ($_GET['batch_code'] ?? ''));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $act = $_POST['action'] ?? '';
+    $postBatch = trim((string) ($_POST['batch_code'] ?? $batchCode));
     try {
         if ($act === 'preview_result') {
-            $postBatch = trim((string) ($_POST['batch_code'] ?? ''));
+            $batchCode = $postBatch;
+            $batchStatus = ResultService::getBatchResultStatus($postBatch);
+            if ($batchStatus['uploaded_count'] > 0 && $batchStatus['pending_count'] === 0) {
+                throw new RuntimeException("Results already uploaded for batch {$postBatch}. Upload and validation are disabled.");
+            }
             $staged = ResultService::stageUploadedExcel($_FILES['result_file'] ?? []);
             try {
                 $preview = ResultService::parseAndValidate($staged, $postBatch);
@@ -44,14 +45,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $res = ResultService::commitResults($pending['batch_code'], $pending['rows'], $admin['username']);
             unset($_SESSION['_pending_result_import']);
             flash('success', "Committed {$res['inserted']} result(s).");
-            redirect(app_url('web/admin/results.php?batch_code=' . urlencode($pending['batch_code'])));
+            redirect(app_url('web/admin/result_import.php?batch_code=' . urlencode($pending['batch_code'])));
         }
     } catch (Throwable $e) {
         flash('danger', $e->getMessage());
     }
 }
 
+$activeNav = 'result_import';
+$pageTitle = 'M4 · Result Import';
+require __DIR__ . '/../partials/layout_top.php';
+
 $batches = BatchService::listBatches();
+$batchStatus = $batchCode !== '' ? ResultService::getBatchResultStatus($batchCode) : ['total_admitted' => 0, 'pending_count' => 0, 'uploaded_count' => 0];
+$existingResults = $batchCode !== '' ? ResultService::listResults($batchCode) : [];
+$isUploadLocked = $batchCode !== '' && $batchStatus['uploaded_count'] > 0 && $batchStatus['pending_count'] === 0;
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
@@ -60,19 +68,35 @@ $batches = BatchService::listBatches();
         <div class="text-muted small">PASS → <code>fee_paid_by=HQ</code> · FAIL/ABSENT → <code>fee_paid_by=MOBILIZER</code>, <code>reappear_flag=1</code>, increments <code>reappear_count</code></div>
     </div>
     <a href="?download=template<?= $batchCode ? '&batch_code=' . urlencode($batchCode) : '' ?>" class="btn btn-sm btn-outline-primary">
-        <i class="bi bi-file-earmark-excel"></i> Download Result Template .xlsx
+        <i class="fa-light fa-file-excel me-1"></i> Download Result Template .xlsx
     </a>
 </div>
 
 <div class="card card-nielit mb-4">
-    <div class="card-header">Upload Result Dataset (.xlsx)</div>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Upload Result Dataset (.xlsx)</span>
+        <?php if ($batchCode !== ''): ?>
+            <span class="small">
+                Admitted: <?= (int) $batchStatus['total_admitted'] ?> ·
+                Uploaded: <strong><?= (int) $batchStatus['uploaded_count'] ?></strong> ·
+                Pending: <strong><?= (int) $batchStatus['pending_count'] ?></strong>
+            </span>
+        <?php endif; ?>
+    </div>
     <div class="card-body">
+        <?php if ($isUploadLocked): ?>
+            <div class="alert alert-success py-2 small mb-3">
+                <i class="fa-light fa-circle-check me-1"></i>
+                Results are already uploaded for all verified candidates in batch <strong class="mono"><?= e($batchCode) ?></strong>.
+                Parse &amp; Validation is disabled unless a reappear attempt is added.
+            </div>
+        <?php endif; ?>
         <form method="post" enctype="multipart/form-data" class="row g-3 align-items-end">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="preview_result">
             <div class="col-md-5">
                 <label class="form-label small fw-semibold">Batch Code</label>
-                <select name="batch_code" class="form-select form-select-sm" required>
+                <select name="batch_code" class="form-select form-select-sm" onchange="window.location='?batch_code=' + encodeURIComponent(this.value)" required>
                     <option value="">Select Batch...</option>
                     <?php foreach ($batches as $b): ?>
                         <option value="<?= e($b['batch_code']) ?>" <?= $batchCode === $b['batch_code'] ? 'selected' : '' ?>>
@@ -83,10 +107,10 @@ $batches = BatchService::listBatches();
             </div>
             <div class="col-md-4">
                 <label class="form-label small fw-semibold">Result Excel (.xlsx)</label>
-                <input type="file" name="result_file" accept=".xlsx" class="form-control form-control-sm" required>
+                <input type="file" name="result_file" accept=".xlsx" class="form-control form-control-sm" <?= $isUploadLocked ? 'disabled' : 'required' ?>>
             </div>
             <div class="col-md-3">
-                <button type="submit" class="btn btn-teal btn-sm w-100">Parse &amp; Validate Preview</button>
+                <button type="submit" class="btn btn-teal btn-sm w-100" <?= $isUploadLocked ? 'disabled' : '' ?>>Parse &amp; Validate Preview</button>
             </div>
         </form>
     </div>
@@ -101,18 +125,18 @@ $batches = BatchService::listBatches();
     <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">
             <thead class="table-light">
-                <tr><th>Row</th><th>Exam ID</th><th>App No</th><th>Roll No</th><th>Student</th><th>Attempt</th><th>Total</th><th>Result</th><th>Validation</th></tr>
+                <tr><th>Row</th><th>Application No</th><th>NIELIT Regn No</th><th>Exam ID</th><th>Reg No</th><th>Student</th><th>Attempt</th><th>Result</th><th>Validation</th></tr>
             </thead>
             <tbody>
                 <?php foreach ($preview['rows'] as $r): ?>
                     <tr class="<?= $r['status'] === 'OK' ? 'table-success' : 'table-danger' ?>">
                         <td><?= (int) $r['row_num'] ?></td>
-                        <td class="mono small"><?= e($r['exam_id']) ?></td>
                         <td class="mono small"><?= e($r['application_number']) ?></td>
-                        <td class="mono small"><?= e($r['roll_number']) ?></td>
+                        <td class="mono small"><?= e($r['nielit_reg_no'] ?? '') ?></td>
+                        <td class="mono small"><?= e($r['exam_id']) ?></td>
+                        <td class="mono small"><?= e($r['reg_no']) ?></td>
                         <td><?= e($r['full_name']) ?></td>
                         <td>#<?= (int) $r['attempt_no'] ?></td>
-                        <td class="mono"><?= e((string) $r['total_marks']) ?></td>
                         <td><span class="badge bg-<?= $r['result_status'] === 'PASS' ? 'success' : 'danger' ?>"><?= e($r['result_status']) ?></span></td>
                         <td>
                             <?php if ($r['status'] === 'OK'): ?>
@@ -135,6 +159,47 @@ $batches = BatchService::listBatches();
         </form>
     </div>
     <?php endif; ?>
+</div>
+<?php endif; ?>
+
+<?php if ($batchCode !== '' && $existingResults !== []): ?>
+<div class="card card-nielit">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Uploaded Results — Batch <?= e($batchCode) ?> (<?= count($existingResults) ?>)</span>
+        <a href="<?= e(app_url('web/admin/results.php?batch_code=' . urlencode($batchCode))) ?>" class="btn btn-sm btn-light">Open Full Result Register</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0 table-nielit">
+            <thead>
+                <tr>
+                    <th>Application No</th>
+                    <th>NIELIT Regn No</th>
+                    <th>Exam ID</th>
+                    <th>Reg No</th>
+                    <th>Candidate</th>
+                    <th>Attempt</th>
+                    <th>Status</th>
+                    <th>Fee Paid By</th>
+                    <th>Uploaded At</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($existingResults as $er): ?>
+                    <tr>
+                        <td class="mono small"><?= e($er['application_number']) ?></td>
+                        <td class="mono small"><?= e($er['nielit_reg_no'] ?? '-') ?></td>
+                        <td class="mono small"><?= e($er['exam_id']) ?></td>
+                        <td class="mono small"><?= e($er['reg_no']) ?></td>
+                        <td><?= e($er['full_name']) ?></td>
+                        <td class="text-center">#<?= (int) $er['attempt_no'] ?></td>
+                        <td><span class="badge bg-<?= $er['result_status'] === 'PASS' ? 'success' : 'danger' ?>"><?= e($er['result_status']) ?></span></td>
+                        <td><span class="badge bg-<?= $er['fee_paid_by'] === 'HQ' ? 'info text-dark' : 'warning text-dark' ?>"><?= e($er['fee_paid_by']) ?></span></td>
+                        <td class="small text-muted"><?= e($er['uploaded_at']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
 </div>
 <?php endif; ?>
 

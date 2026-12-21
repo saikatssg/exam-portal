@@ -54,7 +54,6 @@ $students = StudentImportService::listStudents($filterBatch ?: null, null, $filt
             <thead>
                 <tr>
                     <th>Reg No</th>
-                    <th>Student ID</th>
                     <th>Full Name</th>
                     <th>DOB / Gender</th>
                     <th>Course</th>
@@ -64,14 +63,19 @@ $students = StudentImportService::listStudents($filterBatch ?: null, null, $filt
             </thead>
             <tbody>
                 <?php if ($students === []): ?>
-                    <tr><td colspan="7" class="text-center text-muted py-4">No students registered under your batches yet.</td></tr>
+                    <tr><td colspan="6" class="text-center text-muted py-4">No students registered under your batches yet.</td></tr>
                 <?php else: ?>
                     <?php foreach ($students as $s): ?>
                         <tr>
                             <td class="mono fw-semibold"><?= e($s['reg_no']) ?></td>
-                            <td class="mono text-muted"><?= e($s['student_id']) ?></td>
-                            <td><?= e($s['full_name']) ?><div class="small text-muted"><?= e($s['mobile'] ?? '') ?></div></td>
-                            <td class="small"><?= e($s['dob']) ?> (<?= e($s['gender']) ?>)</td>
+                            <td>
+                                <?= e(trim(($s['first_name'] ?? '') . ' ' . ($s['last_name'] ?? ''))) ?>
+                                <?php if (!empty($s['father_name']) || !empty($s['mother_name'])): ?>
+                                    <div class="small text-muted">C/O <?= e($s['father_name'] ?? '') ?><?= !empty($s['mother_name']) ? ' / ' . e($s['mother_name']) : '' ?></div>
+                                <?php endif; ?>
+                                <div class="small text-muted"><?= e($s['mobile'] ?? '') ?><?= !empty($s['email']) ? ' · ' . e($s['email']) : '' ?></div>
+                            </td>
+                            <td class="small"><?= e($s['dob']) ?> (<?= e($s['gender']) ?>)<?= !empty($s['district_name']) ? '<div class="text-muted">' . e($s['district_name']) . '</div>' : '' ?></td>
                             <td class="small"><?= e($s['course_name']) ?></td>
                             <td class="mono"><?= e($s['aadhaar_masked']) ?></td>
                             <td>

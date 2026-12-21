@@ -75,7 +75,7 @@ $summaries = ResultService::getSummaries();
     </div>
     <div class="table-responsive">
         <table class="table table-sm table-hover align-middle mb-0 table-nielit">
-            <thead><tr><th>Exam ID</th><th>Reg No</th><th>Candidate</th><th>Course</th><th>Attempt</th><th>Marks</th><th>Result</th></tr></thead>
+            <thead><tr><th>Exam ID</th><th>Application No</th><th>Reg No</th><th>Candidate</th><th>Course</th><th>Attempt</th><th>Result</th></tr></thead>
             <tbody>
                 <?php if ($results === []): ?>
                     <tr><td colspan="7" class="text-center text-muted py-4">No results found.</td></tr>
@@ -83,11 +83,11 @@ $summaries = ResultService::getSummaries();
                     <?php foreach ($results as $r): ?>
                         <tr>
                             <td class="mono small"><?= e($r['exam_id']) ?></td>
+                            <td class="mono small"><?= e($r['application_number']) ?></td>
                             <td class="mono small"><?= e($r['reg_no']) ?></td>
                             <td><?= e($r['full_name']) ?></td>
                             <td class="small"><?= e($r['course_name']) ?></td>
                             <td class="text-center">#<?= (int) $r['attempt_no'] ?></td>
-                            <td class="mono"><?= e((string) $r['total_marks']) ?></td>
                             <td><span class="badge bg-<?= $r['result_status'] === 'PASS' ? 'success' : 'danger' ?>"><?= e($r['result_status']) ?></span></td>
                         </tr>
                     <?php endforeach; ?>

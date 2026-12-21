@@ -41,7 +41,7 @@ exam-portal/
 │   ├── middleware/            # auth.php, rbac.php, csrf.php
 │   ├── helpers/
 │   │   ├── crypto.php         # AES-256-CBC encrypt/decrypt + HMAC-SHA256 blind index for Aadhaar
-│   │   ├── format.php         # Code generators (batch_code, reg_no, student_id, exam_id, payment_code)
+│   │   ├── format.php         # Code generators (batch_code, reg_no, exam_id, payment_code)
 │   │   └── response.php       # Escaping (e()), stage_xlsx_upload(), flash messages, JSON responses, redirects
 │   └── services/              # MasterService, BatchService, StudentImportService, BiometricService, ExamService, ResultService, PaymentService, ReportService
 ├── web/                       # Authenticated Admin & Mobilizer Bootstrap 5.3 UI & report views
@@ -81,9 +81,8 @@ exam-portal/
 ## 5. Code Formats & Domain Logic (M1–M6)
 
 ### 5.1 Canonical Identifiers (`php/helpers/format.php`)
-- **Batch Code (`batch_code`):** `MobCode(2) + DistCode(2) + CourseCode(3) + MMYYYY(6) + "/" + SeqNo(2)` (e.g. `0401018112026/01`). `SeqNo` auto-increments per `(mobcode, dist_code, course_code, batch_month)`.
-- **Student Registration No (`reg_no`):** `BatchCode/SeqNo(3)` (e.g. `0401018112026/01/001`) — cross-table FK in `examination`, `result`. (`batchcode_master` stores all generated batches.)
-- **Student ID (`student_id`):** `BatchCodeCompact + SeqNo(3)` (e.g. `040101811202601001`).
+- **Batch Code (`batch_code`):** `MobCode(2) + DistCode(2) + CourseCode(3) + MMYYYY(6) + SeqNo(2)` (e.g. `031800111202501`). `SeqNo` auto-increments per `(mobcode, dist_code, course_code, batch_month)`.
+- **Student Registration No (`reg_no`):** `BatchCode/SeqNo(3)` (e.g. `031800111202501/001`) — `students` `PRIMARY KEY` and cross-table FK in `examination`, `result`, `payment_items`. (`batchcode_master` stores all generated batches.)
 - **Exam ID (`exam_id`):** `EID-` + `BatchCodeCompact` + `SeqNo(3)` (e.g. `EID-040101811202601001`, with `-A2` suffix on reappear). Generated **only** for `biometric_status = 'VERIFIED'` students.
 - **Payment Voucher Code (`payment_code`):**
   - NIELIT HQ: `BatchCode/AdminCode/SeqNo(3)`
@@ -91,9 +90,9 @@ exam-portal/
 
 ### 5.2 Module Execution Rules
 - **M1 — Batch Creation:** Admin selects `Mobilizer → District → Course Name → Start Date → End Date`. Verifies mobilizer is active (`mobilizer.is_active = 1`) and authorized for `course_code` (`mobilizer_course_master`).
-- **M2 — Student Registration & Biometric Verification:** Admin uploads 15-column NIELIT `.xlsx` → preview flags invalid/duplicate Aadhaar rows in `table-danger` → transactional commit assigns `reg_no` & `student_id`, encrypts `aadhaar_no` (AES-256-CBC), defaults `biometric_status = 'PENDING'`, `reg_status = 'REGISTERED'`. Manual Admin toggle sets `VERIFIED` / `REJECTED`.
+- **M2 — Student Registration & Biometric Verification:** Admin uploads 15-column NIELIT `.xlsx` → preview flags invalid/duplicate Aadhaar rows in `table-danger` → transactional commit assigns `reg_no`, encrypts `aadhaar_no` (AES-256-CBC), defaults `biometric_status = 'PENDING'`, `reg_status = 'REGISTERED'`. Manual Admin toggle sets `VERIFIED` / `REJECTED`.
 - **M3 — Examination & Reappear:** Only `biometric_status = 'VERIFIED'` students enter `examination`. Supports `EID-` generation, NIELIT `application_number` (`EOIT...`) import, reappear attempts, and PDF/Excel admit list exports.
-- **M4 — Result Processing:** Stores JSON `paper_score`, `total_marks`, `result_status` (`PASS`/`FAIL`/`ABSENT`), `reappear_flag`, `reappear_count`, and `fee_paid_by` (`HQ` on `PASS`, `MOBILIZER` on `FAIL`/`ABSENT`).
+- **M4 — Result Processing:** Stores `result_status` (`PASS`/`FAIL`/`ABSENT`), `reappear_flag`, `reappear_count`, and `fee_paid_by` (`HQ` on `PASS`, `MOBILIZER` on `FAIL`/`ABSENT`) matched via `application_number` / `exam_id` / `reg_no` (no `paper_score` or `total_marks`).
 
 ### 5.3 M5 — Payment Voucher Calculation Rules (Annexure III)
 - `duration > 300` hrs → Reg Fee = `₹200.00`, Exam Fee = `₹1,300.00`

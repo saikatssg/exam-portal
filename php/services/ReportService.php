@@ -13,77 +13,302 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class ReportService
 {
-    public static function getDashboardKpis(?string $monthYm = null): array
+    public static function resolveDashboardFilter(array|string|null $input = null): array
+    {
+        if (is_string($input) || $input === null) {
+            $monthVal = ($input === null || $input === '') ? date('Y-m') : $input;
+            $input = $monthVal === 'all' ? ['period' => 'all'] : ['period' => 'month', 'month' => $monthVal];
+        }
+
+        $period = (string) ($input['period'] ?? 'month');
+        if (!in_array($period, ['month', 'quarter', 'half_year', 'fy', 'all'], true)) {
+            $period = 'month';
+        }
+
+        $curMonthNum = (int) date('n');
+        $defaultFy = $curMonthNum >= 4 ? (int) date('Y') : ((int) date('Y') - 1);
+        $defaultQuarter = match (true) {
+            $curMonthNum >= 4 && $curMonthNum <= 6 => 'Q1',
+            $curMonthNum >= 7 && $curMonthNum <= 9 => 'Q2',
+            $curMonthNum >= 10 && $curMonthNum <= 12 => 'Q3',
+            default => 'Q4',
+        };
+        $defaultHalf = ($curMonthNum >= 4 && $curMonthNum <= 9) ? 'H1' : 'H2';
+
+        $month = trim((string) ($input['month'] ?? date('Y-m')));
+        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
+            $month = date('Y-m');
+        }
+        $fy = (int) ($input['fy'] ?? $defaultFy);
+        if ($fy < 2020 || $fy > 2099) {
+            $fy = $defaultFy;
+        }
+        $quarter = in_array((string) ($input['quarter'] ?? ''), ['Q1', 'Q2', 'Q3', 'Q4'], true)
+            ? (string) $input['quarter']
+            : $defaultQuarter;
+        $half = in_array((string) ($input['half'] ?? ''), ['H1', 'H2'], true)
+            ? (string) $input['half']
+            : $defaultHalf;
+
+        $batchCode = trim((string) ($input['batch_code'] ?? ''));
+        $courseCode = trim((string) ($input['course_code'] ?? ''));
+
+        $rangeStart = null;
+        $rangeEnd = null;
+        $voucherStart = null;
+        $voucherEnd = null;
+        $label = 'All Time (Overall)';
+
+        if ($period === 'month') {
+            $voucherStart = $month . '-01';
+            $voucherEnd = $voucherStart;
+            $rangeStart = $voucherStart . ' 00:00:00';
+            $rangeEnd = date('Y-m-01 00:00:00', strtotime($voucherStart . ' +1 month'));
+            $label = 'Monthly (' . date('F Y', strtotime($voucherStart)) . ')';
+        } elseif ($period === 'quarter') {
+            [$qStartMonth, $qEndMonth, $qEndExclusive, $qDesc] = match ($quarter) {
+                'Q1' => ["{$fy}-04-01", "{$fy}-06-01", "{$fy}-07-01", "Apr–Jun {$fy}"],
+                'Q2' => ["{$fy}-07-01", "{$fy}-09-01", "{$fy}-10-01", "Jul–Sep {$fy}"],
+                'Q3' => ["{$fy}-10-01", "{$fy}-12-01", ($fy + 1) . '-01-01', "Oct–Dec {$fy}"],
+                'Q4' => [($fy + 1) . '-01-01', ($fy + 1) . '-03-01', ($fy + 1) . '-04-01', 'Jan–Mar ' . ($fy + 1)],
+            };
+            $voucherStart = $qStartMonth;
+            $voucherEnd = $qEndMonth;
+            $rangeStart = $qStartMonth . ' 00:00:00';
+            $rangeEnd = $qEndExclusive . ' 00:00:00';
+            $label = "Quarterly ({$quarter}: {$qDesc})";
+        } elseif ($period === 'half_year') {
+            if ($half === 'H1') {
+                $voucherStart = "{$fy}-04-01";
+                $voucherEnd = "{$fy}-09-01";
+                $rangeStart = "{$fy}-04-01 00:00:00";
+                $rangeEnd = "{$fy}-10-01 00:00:00";
+                $label = "Half-Yearly (H1: Apr–Sep {$fy})";
+            } else {
+                $voucherStart = "{$fy}-10-01";
+                $voucherEnd = ($fy + 1) . '-03-01';
+                $rangeStart = "{$fy}-10-01 00:00:00";
+                $rangeEnd = ($fy + 1) . '-04-01 00:00:00';
+                $label = "Half-Yearly (H2: Oct {$fy}–Mar " . ($fy + 1) . ')';
+            }
+        } elseif ($period === 'fy') {
+            $voucherStart = "{$fy}-04-01";
+            $voucherEnd = ($fy + 1) . '-03-01';
+            $rangeStart = "{$fy}-04-01 00:00:00";
+            $rangeEnd = ($fy + 1) . '-04-01 00:00:00';
+            $label = sprintf('Financial Year (FY %d–%02d)', $fy, ($fy + 1) % 100);
+        }
+
+        return [
+            'period' => $period,
+            'month' => $month,
+            'fy' => $fy,
+            'quarter' => $quarter,
+            'half' => $half,
+            'batch_code' => $batchCode,
+            'course_code' => $courseCode,
+            'range_start' => $rangeStart,
+            'range_end' => $rangeEnd,
+            'voucher_start' => $voucherStart,
+            'voucher_end' => $voucherEnd,
+            'label' => $label,
+        ];
+    }
+
+    public static function getDashboardLookups(): array
     {
         $pdo = getDbConnection();
-        $monthYm = $monthYm ?: date('Y-m');
-        $monthStart = $monthYm . '-01';
-
-        $regScoped = scopeMobilizerQuery(
-            'SELECT COUNT(*) FROM students s JOIN batchcode_master b ON b.batch_code = s.batch_code WHERE b.batch_month = :bm',
-            [':bm' => $monthStart],
+        $batchScoped = scopeMobilizerQuery(
+            'SELECT b.batch_code, b.course_code, c.course_name
+             FROM batchcode_master b
+             LEFT JOIN course_master c ON c.course_code = b.course_code
+             WHERE 1=1',
+            [],
             'b'
         );
+        $bStmt = $pdo->prepare($batchScoped['sql'] . ' ORDER BY b.created_at DESC, b.batch_code ASC');
+        $bStmt->execute($batchScoped['params']);
+
+        $courseScoped = scopeMobilizerQuery(
+            'SELECT DISTINCT c.course_code, c.course_name
+             FROM course_master c
+             JOIN batchcode_master b ON b.course_code = c.course_code
+             WHERE 1=1',
+            [],
+            'b'
+        );
+        $cStmt = $pdo->prepare($courseScoped['sql'] . ' ORDER BY c.course_code ASC');
+        $cStmt->execute($courseScoped['params']);
+
+        return [
+            'batches' => $bStmt->fetchAll(),
+            'courses' => $cStmt->fetchAll(),
+        ];
+    }
+
+    private static function buildBatchCourseWhere(array $f, string $alias, array &$params): string
+    {
+        $w = '';
+        if ($f['batch_code'] !== '') {
+            $w .= " AND {$alias}.batch_code = :f_bc";
+            $params[':f_bc'] = $f['batch_code'];
+        }
+        if ($f['course_code'] !== '') {
+            $w .= " AND {$alias}.course_code = :f_cc";
+            $params[':f_cc'] = $f['course_code'];
+        }
+        return $w;
+    }
+
+    private static function buildDateWhere(array $f, string $tsCol, string $batchAlias, array &$params): string
+    {
+        if ($f['period'] === 'all') {
+            return '';
+        }
+        $params[':d_ms'] = $f['range_start'];
+        $params[':d_me'] = $f['range_end'];
+        $params[':d_vs'] = $f['voucher_start'];
+        $params[':d_ve'] = $f['voucher_end'];
+        return " AND (({$tsCol} >= :d_ms AND {$tsCol} < :d_me) OR ({$batchAlias}.batch_month BETWEEN :d_vs AND :d_ve))";
+    }
+
+    public static function getDashboardKpis(array|string|null $filterInput = null): array
+    {
+        $pdo = getDbConnection();
+        $f = self::resolveDashboardFilter($filterInput);
+
+        $regParams = [];
+        $regSql = 'SELECT COUNT(*) FROM students s JOIN batchcode_master b ON b.batch_code = s.batch_code WHERE 1=1'
+            . self::buildBatchCourseWhere($f, 'b', $regParams)
+            . self::buildDateWhere($f, 's.imported_at', 'b', $regParams);
+        $regScoped = scopeMobilizerQuery($regSql, $regParams, 'b');
         $regStmt = $pdo->prepare($regScoped['sql']);
         $regStmt->execute($regScoped['params']);
         $registered = (int) $regStmt->fetchColumn();
 
-        $exScoped = scopeMobilizerQuery(
-            "SELECT COUNT(*) FROM examination e
-             JOIN students s ON s.reg_no = e.reg_no
-             JOIN batchcode_master b ON b.batch_code = s.batch_code
-             WHERE b.batch_month = :bm AND s.biometric_status = 'VERIFIED'",
-            [':bm' => $monthStart],
-            'b'
-        );
+        $exParams = [];
+        $exSql = "SELECT
+                    COUNT(DISTINCT CASE WHEN s.biometric_status = 'VERIFIED' AND e.exam_status = 'VERIFIED' THEN e.exam_id END) AS exam_appeared,
+                    COUNT(DISTINCT CASE WHEN e.attempt_no > 1 THEN e.exam_id END) AS reappear_attempts
+                  FROM examination e
+                  JOIN students s ON s.reg_no = e.reg_no
+                  JOIN batchcode_master b ON b.batch_code = s.batch_code
+                  WHERE 1=1"
+            . self::buildBatchCourseWhere($f, 'b', $exParams)
+            . self::buildDateWhere($f, 'e.exam_applied_at', 'b', $exParams);
+        $exScoped = scopeMobilizerQuery($exSql, $exParams, 'b');
         $exStmt = $pdo->prepare($exScoped['sql']);
         $exStmt->execute($exScoped['params']);
-        $examAppeared = (int) $exStmt->fetchColumn();
+        $exCounts = $exStmt->fetch() ?: ['exam_appeared' => 0, 'reappear_attempts' => 0];
 
-        $resScoped = scopeMobilizerQuery(
-            "SELECT
-                SUM(CASE WHEN r.result_status = 'PASS' THEN 1 ELSE 0 END) AS passed,
-                SUM(CASE WHEN r.result_status <> 'PASS' THEN 1 ELSE 0 END) AS failed
-             FROM result r
-             JOIN students s ON s.reg_no = r.reg_no
-             JOIN batchcode_master b ON b.batch_code = s.batch_code
-             WHERE b.batch_month = :bm",
-            [':bm' => $monthStart],
-            'b'
-        );
+        $resParams = [];
+        $resSql = "SELECT
+                    SUM(CASE WHEN r.result_status = 'PASS' THEN 1 ELSE 0 END) AS passed,
+                    SUM(CASE WHEN r.result_status = 'FAIL' THEN 1 ELSE 0 END) AS failed,
+                    SUM(CASE WHEN r.result_status = 'ABSENT' THEN 1 ELSE 0 END) AS absent,
+                    SUM(CASE WHEN r.reappear_flag = 1 THEN 1 ELSE 0 END) AS fail_absent_reappear
+                   FROM result r
+                   JOIN students s ON s.reg_no = r.reg_no
+                   JOIN batchcode_master b ON b.batch_code = s.batch_code
+                   WHERE 1=1"
+            . self::buildBatchCourseWhere($f, 'b', $resParams)
+            . self::buildDateWhere($f, 'r.uploaded_at', 'b', $resParams);
+        $resScoped = scopeMobilizerQuery($resSql, $resParams, 'b');
         $resStmt = $pdo->prepare($resScoped['sql']);
         $resStmt->execute($resScoped['params']);
-        $resCounts = $resStmt->fetch() ?: ['passed' => 0, 'failed' => 0];
+        $resCounts = $resStmt->fetch() ?: ['passed' => 0, 'failed' => 0, 'absent' => 0, 'fail_absent_reappear' => 0];
 
+        $payDateCond = $f['period'] === 'all' ? '' : ' AND p.voucher_month BETWEEN :p_vs AND :p_ve';
         $hqClaim = null;
         if (is_admin()) {
-            $hqStmt = $pdo->prepare(
-                "SELECT COALESCE(SUM(net_claimable), 0) FROM payments
-                 WHERE voucher_type = 'NIELIT' AND voucher_month = :bm"
-            );
-            $hqStmt->execute([':bm' => $monthStart]);
+            $hqParams = [];
+            if ($f['period'] !== 'all') {
+                $hqParams[':p_vs'] = $f['voucher_start'];
+                $hqParams[':p_ve'] = $f['voucher_end'];
+            }
+            $hqSql = "SELECT COALESCE(SUM(p.net_claimable), 0)
+                      FROM payments p
+                      JOIN batchcode_master b ON b.batch_code = p.batch_code
+                      WHERE p.voucher_type = 'NIELIT' {$payDateCond}"
+                . self::buildBatchCourseWhere($f, 'b', $hqParams);
+            $hqStmt = $pdo->prepare($hqSql);
+            $hqStmt->execute($hqParams);
             $hqClaim = (float) $hqStmt->fetchColumn();
         }
 
-        $mobScoped = scopeMobilizerQuery(
-            "SELECT COALESCE(SUM(p.net_claimable), 0) FROM payments p
-             WHERE p.voucher_type = 'MOBILIZER' AND p.voucher_month = :bm",
-            [':bm' => $monthStart],
-            'p'
-        );
+        $mobParams = [];
+        if ($f['period'] !== 'all') {
+            $mobParams[':p_vs'] = $f['voucher_start'];
+            $mobParams[':p_ve'] = $f['voucher_end'];
+        }
+        $mobSql = "SELECT COALESCE(SUM(p.net_claimable), 0)
+                   FROM payments p
+                   JOIN batchcode_master b ON b.batch_code = p.batch_code
+                   WHERE p.voucher_type = 'MOBILIZER' {$payDateCond}"
+            . self::buildBatchCourseWhere($f, 'b', $mobParams);
+        $mobScoped = scopeMobilizerQuery($mobSql, $mobParams, 'p');
         $mobStmt = $pdo->prepare($mobScoped['sql']);
         $mobStmt->execute($mobScoped['params']);
         $mobPayout = (float) $mobStmt->fetchColumn();
 
+        $reappearAttempts = (int) ($exCounts['reappear_attempts'] ?? 0);
+        $reappearPending = (int) ($resCounts['fail_absent_reappear'] ?? 0);
+
         return [
-            'month' => $monthYm,
+            'month' => $f['month'],
+            'period_label' => $f['label'],
             'registered' => $registered,
-            'exam_appeared' => $examAppeared,
+            'exam_appeared' => (int) ($exCounts['exam_appeared'] ?? 0),
             'passed' => (int) ($resCounts['passed'] ?? 0),
             'failed' => (int) ($resCounts['failed'] ?? 0),
+            'absent' => (int) ($resCounts['absent'] ?? 0),
+            'reappear' => $reappearAttempts > 0 ? $reappearAttempts : $reappearPending,
+            'reappear_attempts' => $reappearAttempts,
+            'reappear_pending' => $reappearPending,
             'hq_claim' => $hqClaim,
             'mobilizer_payout' => $mobPayout,
         ];
+    }
+
+    public static function getDashboardBreakdown(array|string|null $filterInput = null): array
+    {
+        $pdo = getDbConnection();
+        $f = self::resolveDashboardFilter($filterInput);
+        $params = [];
+        $bcWhere = self::buildBatchCourseWhere($f, 'b', $params);
+        $dateWhere = '';
+        if ($f['period'] !== 'all') {
+            $params[':d_vs'] = $f['voucher_start'];
+            $params[':d_ve'] = $f['voucher_end'];
+            $params[':d_ms1'] = $f['range_start'];
+            $params[':d_me1'] = $f['range_end'];
+            $params[':d_ms2'] = $f['range_start'];
+            $params[':d_me2'] = $f['range_end'];
+            $dateWhere = ' AND (b.batch_month BETWEEN :d_vs AND :d_ve
+                OR EXISTS (SELECT 1 FROM students sx WHERE sx.batch_code = b.batch_code AND sx.imported_at >= :d_ms1 AND sx.imported_at < :d_me1)
+                OR EXISTS (SELECT 1 FROM result rx JOIN students sr ON sr.reg_no = rx.reg_no WHERE sr.batch_code = b.batch_code AND rx.uploaded_at >= :d_ms2 AND rx.uploaded_at < :d_me2))';
+        }
+
+        $sql = "SELECT b.batch_code, b.course_code, c.course_name, b.batch_month,
+                       (SELECT m.pro_name FROM mobilizer m WHERE m.mobcode = b.mobcode LIMIT 1) AS mobilizer_name,
+                       COUNT(DISTINCT s.reg_no) AS registered,
+                       COUNT(DISTINCT CASE WHEN s.biometric_status = 'VERIFIED' AND e.exam_status = 'VERIFIED' THEN e.exam_id END) AS appeared,
+                       SUM(CASE WHEN r.result_status = 'PASS' THEN 1 ELSE 0 END) AS passed,
+                       SUM(CASE WHEN r.result_status = 'FAIL' THEN 1 ELSE 0 END) AS failed,
+                       SUM(CASE WHEN r.result_status = 'ABSENT' THEN 1 ELSE 0 END) AS absent,
+                       COUNT(DISTINCT CASE WHEN e.attempt_no > 1 THEN e.exam_id END) AS reappear_attempts,
+                       SUM(CASE WHEN r.reappear_flag = 1 THEN 1 ELSE 0 END) AS reappear_pending
+                FROM batchcode_master b
+                LEFT JOIN course_master c ON c.course_code = b.course_code
+                LEFT JOIN students s ON s.batch_code = b.batch_code
+                LEFT JOIN examination e ON e.reg_no = s.reg_no
+                LEFT JOIN result r ON r.exam_id = e.exam_id
+                WHERE 1=1 {$bcWhere} {$dateWhere}";
+
+        $scoped = scopeMobilizerQuery($sql, $params, 'b');
+        $stmt = $pdo->prepare($scoped['sql'] . ' GROUP BY b.batch_code, b.course_code, c.course_name, b.batch_month, b.mobcode ORDER BY b.batch_month DESC, b.batch_code DESC');
+        $stmt->execute($scoped['params']);
+        return $stmt->fetchAll();
     }
 
     public static function getChartDatasets(): array
@@ -109,8 +334,8 @@ class ReportService
         $distStmt->execute($params);
         $districtRows = $distStmt->fetchAll();
 
-        // Mobilizer summary
-        $mobSqlWhere = $scopedMob !== null ? " AND m.mobcode = :mobcode " : " AND m.mobcode <> '01' ";
+        // Mobilizer summary (only enrolled partner mobilizers 02, 03, 04)
+        $mobSqlWhere = $scopedMob !== null ? " AND m.mobcode = :mobcode " : " AND m.mobcode IN ('02', '03', '04') ";
         $mobStmt = $pdo->prepare(
             "SELECT m.mobcode, m.pro_name,
                     COUNT(DISTINCT s.reg_no) AS registered,
@@ -154,7 +379,7 @@ class ReportService
     {
         $pdo = getDbConnection();
         $params = [];
-        $sql = "SELECT r.result_id, r.reg_no, s.full_name, b.batch_code, b.mobcode, m.pro_name AS mobilizer_name,
+        $sql = "SELECT r.result_id, r.reg_no, TRIM(CONCAT(s.first_name, ' ', COALESCE(s.last_name, ''))) AS full_name, b.batch_code, b.mobcode, m.pro_name AS mobilizer_name,
                        c.course_name, c.duration, r.attempt_no, r.result_status, r.uploaded_at,
                        IF(c.duration > 300, 1300.00, 800.00) AS exam_fee_deduction
                 FROM result r
@@ -213,9 +438,9 @@ class ReportService
                 LEFT JOIN students s ON s.batch_code = b.batch_code
                 LEFT JOIN examination e ON e.reg_no = s.reg_no
                 LEFT JOIN result r ON r.exam_id = e.exam_id
-                WHERE YEAR(b.batch_month) = :yr';
+                WHERE (YEAR(b.batch_month) = :yr1 OR YEAR(s.imported_at) = :yr2 OR YEAR(r.uploaded_at) = :yr3)';
 
-        $scoped = scopeMobilizerQuery($sql, [':yr' => $year], 'b');
+        $scoped = scopeMobilizerQuery($sql, [':yr1' => $year, ':yr2' => $year, ':yr3' => $year], 'b');
         $stmt = $pdo->prepare($scoped['sql'] . ' GROUP BY c.course_code, c.course_name, d.district_name ORDER BY d.district_name ASC, c.course_name ASC');
         $stmt->execute($scoped['params']);
         return $stmt->fetchAll();

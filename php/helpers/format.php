@@ -2,8 +2,9 @@
 declare(strict_types=1);
 
 /**
- * Canonical identifier generators per Project Flow Documentation.html:
- * BatchCode = MobCode(2) + DistCode(2) + CourseCode(3) + MMYYYY(6) + "/" + SeqNo(2)
+ * Canonical identifier generators:
+ * BatchCode = MobCode(2) + DistCode(2) + CourseCode(3) + MMYYYY(6) + SeqNo(2)
+ * (e.g. 031800111202501)
  */
 function format_batch_code(
     string $mobcode,
@@ -13,7 +14,7 @@ function format_batch_code(
     int $seq
 ): string {
     return sprintf(
-        '%s%s%s%s/%02d',
+        '%s%s%s%s%02d',
         str_pad($mobcode, 2, '0', STR_PAD_LEFT),
         str_pad($distCode, 2, '0', STR_PAD_LEFT),
         str_pad($courseCode, 3, '0', STR_PAD_LEFT),
@@ -30,11 +31,6 @@ function batch_code_compact(string $batchCode): string
 function format_reg_no(string $batchCode, int $seq): string
 {
     return sprintf('%s/%03d', $batchCode, $seq);
-}
-
-function format_student_id(string $batchCode, int $seq): string
-{
-    return sprintf('%s%03d', batch_code_compact($batchCode), $seq);
 }
 
 function format_exam_id(string $batchCode, int $seq, int $attemptNo = 1): string
