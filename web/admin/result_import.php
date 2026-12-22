@@ -46,6 +46,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['_pending_result_import']);
             flash('success', "Committed {$res['inserted']} result(s).");
             redirect(app_url('web/admin/result_import.php?batch_code=' . urlencode($pending['batch_code'])));
+        } elseif ($act === 'commit_reappear_manual') {
+            $res = ResultService::commitManualReappearResults(
+                $postBatch,
+                is_array($_POST['reappear_status'] ?? null) ? $_POST['reappear_status'] : [],
+                $admin['username']
+            );
+            flash('success', "Saved {$res['inserted']} reappear result(s) in transaction.");
+            redirect(app_url('web/admin/result_import.php?batch_code=' . urlencode($postBatch) . '#reappear-entry'));
         }
     } catch (Throwable $e) {
         flash('danger', $e->getMessage());
@@ -57,19 +65,34 @@ $pageTitle = 'M4 · Result Import';
 require __DIR__ . '/../partials/layout_top.php';
 
 $batches = BatchService::listBatches();
-$batchStatus = $batchCode !== '' ? ResultService::getBatchResultStatus($batchCode) : ['total_admitted' => 0, 'pending_count' => 0, 'uploaded_count' => 0];
+$batchStatus = $batchCode !== '' ? ResultService::getBatchResultStatus($batchCode) : [
+    'total_admitted' => 0,
+    'pending_count' => 0,
+    'reappear_pending_count' => 0,
+    'reappear_awaiting_app_count' => 0,
+    'uploaded_count' => 0,
+];
 $existingResults = $batchCode !== '' ? ResultService::listResults($batchCode) : [];
+$pendingReappearRows = $batchCode !== '' ? ResultService::listPendingResults($batchCode, true) : [];
+$readyReappearCount = count(array_filter($pendingReappearRows, static fn(array $r): bool => (int) ($r['has_app_no'] ?? 0) === 1));
 $isUploadLocked = $batchCode !== '' && $batchStatus['uploaded_count'] > 0 && $batchStatus['pending_count'] === 0;
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
-        <h3 class="mb-0 fw-bold" style="color:#0F2340">M4 · Upload NIELIT Exam Result (.xlsx)</h3>
+        <h3 class="mb-0 fw-bold" style="color:#0F2340">M4 · Upload &amp; Enter NIELIT Exam Results</h3>
         <div class="text-muted small">PASS → <code>fee_paid_by=HQ</code> · FAIL/ABSENT → <code>fee_paid_by=MOBILIZER</code>, <code>reappear_flag=1</code>, increments <code>reappear_count</code></div>
     </div>
-    <a href="?download=template<?= $batchCode ? '&batch_code=' . urlencode($batchCode) : '' ?>" class="btn btn-sm btn-outline-primary">
-        <i class="fa-light fa-file-excel me-1"></i> Download Result Template .xlsx
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="?download=template<?= $batchCode ? '&batch_code=' . urlencode($batchCode) : '' ?>" class="btn btn-sm btn-outline-primary">
+            <i class="fa-light fa-file-excel me-1"></i> Download <?= $batchStatus['reappear_pending_count'] > 0 ? 'Pending / Reappear ' : '' ?>Result Template .xlsx
+        </a>
+        <?php if ($batchCode !== ''): ?>
+            <a href="<?= e(app_url('web/admin/exam_admit.php?tab=reappear&batch_code=' . urlencode($batchCode))) ?>" class="btn btn-sm btn-outline-warning text-dark">
+                <i class="fa-light fa-rotate-right me-1"></i> Examination Reappear Queue
+            </a>
+        <?php endif; ?>
+    </div>
 </div>
 
 <div class="card card-nielit mb-4">
@@ -80,15 +103,36 @@ $isUploadLocked = $batchCode !== '' && $batchStatus['uploaded_count'] > 0 && $ba
                 Admitted: <?= (int) $batchStatus['total_admitted'] ?> ·
                 Uploaded: <strong><?= (int) $batchStatus['uploaded_count'] ?></strong> ·
                 Pending: <strong><?= (int) $batchStatus['pending_count'] ?></strong>
+                <?php if ($batchStatus['reappear_pending_count'] > 0): ?>
+                    · <span class="badge bg-warning text-dark">Reappear Pending: <?= (int) $batchStatus['reappear_pending_count'] ?></span>
+                <?php endif; ?>
             </span>
         <?php endif; ?>
     </div>
     <div class="card-body">
+        <?php if ($batchStatus['reappear_awaiting_app_count'] > 0): ?>
+            <div class="alert alert-warning py-2 small mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span>
+                    <i class="fa-light fa-triangle-exclamation me-1"></i>
+                    <strong><?= (int) $batchStatus['reappear_awaiting_app_count'] ?> reappear candidate(s)</strong> in batch <strong class="mono"><?= e($batchCode) ?></strong>
+                    are queued in Examination but still need their new NIELIT Exam Application Number before results can be added.
+                </span>
+                <a href="<?= e(app_url('web/admin/exam_admit.php?tab=reappear&batch_code=' . urlencode($batchCode))) ?>" class="btn btn-xs btn-warning text-dark fw-semibold py-0 px-2">
+                    Import Reappear App Nos →
+                </a>
+            </div>
+        <?php endif; ?>
         <?php if ($isUploadLocked): ?>
             <div class="alert alert-success py-2 small mb-3">
                 <i class="fa-light fa-circle-check me-1"></i>
                 Results are already uploaded for all verified candidates in batch <strong class="mono"><?= e($batchCode) ?></strong>.
-                Parse &amp; Validation is disabled unless a reappear attempt is added.
+                Parse &amp; Validation is disabled unless a reappear attempt with an Application Number is added.
+            </div>
+        <?php elseif ($batchStatus['reappear_pending_count'] > 0): ?>
+            <div class="alert alert-info py-2 small mb-3">
+                <i class="fa-light fa-rotate-right me-1"></i>
+                <strong><?= (int) $batchStatus['reappear_pending_count'] ?> Reappear candidate(s) (Attempt #2+)</strong> are ready in this batch!
+                You can upload their results via <strong>.xlsx</strong> below (use <em>Download Pending / Reappear Result Template .xlsx</em>) or enter them directly in the <strong>Reappear Result Entry</strong> card below.
             </div>
         <?php endif; ?>
         <form method="post" enctype="multipart/form-data" class="row g-3 align-items-end">
@@ -162,6 +206,75 @@ $isUploadLocked = $batchCode !== '' && $batchStatus['uploaded_count'] > 0 && $ba
 </div>
 <?php endif; ?>
 
+<?php if ($batchCode !== '' && $pendingReappearRows !== []): ?>
+<div class="card card-nielit mb-4 border-warning" id="reappear-entry">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>Reappear Result Entry (Pending Attempt #2+ — <?= count($pendingReappearRows) ?>)</span>
+        <span class="small text-muted">Direct entry or Excel upload for Reappear candidates</span>
+    </div>
+    <form method="post">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="commit_reappear_manual">
+        <input type="hidden" name="batch_code" value="<?= e($batchCode) ?>">
+        <div class="table-responsive">
+            <table class="table table-hover table-sm align-middle mb-0 table-nielit">
+                <thead>
+                    <tr>
+                        <th>Exam ID</th>
+                        <th>Reg No</th>
+                        <th>NIELIT Regn No</th>
+                        <th>Candidate</th>
+                        <th>Attempt</th>
+                        <th>Application No</th>
+                        <th>Select Result Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($pendingReappearRows as $pr): ?>
+                        <?php $hasApp = (int) ($pr['has_app_no'] ?? 0) === 1; ?>
+                        <tr>
+                            <td class="mono small text-primary fw-semibold"><?= e($pr['exam_id']) ?></td>
+                            <td class="mono small"><?= e($pr['reg_no']) ?></td>
+                            <td class="mono small"><?= e($pr['nielit_reg_no'] ?: '-') ?></td>
+                            <td><?= e($pr['full_name']) ?></td>
+                            <td class="text-center"><span class="badge bg-info text-dark">#<?= (int) $pr['attempt_no'] ?></span></td>
+                            <td class="mono small">
+                                <?php if ($hasApp): ?>
+                                    <span class="text-success fw-semibold"><?= e($pr['application_number']) ?></span>
+                                <?php else: ?>
+                                    <a href="<?= e(app_url('web/admin/exam_admit.php?tab=reappear&batch_code=' . urlencode($batchCode))) ?>" class="badge bg-secondary text-decoration-none">
+                                        Pending App No → Enter in Exam
+                                    </a>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <?php if ($hasApp): ?>
+                                    <select name="reappear_status[<?= e($pr['exam_id']) ?>]" class="form-select form-select-sm" style="width:150px">
+                                        <option value="">-- Skip --</option>
+                                        <option value="PASS">PASS (HQ Fee)</option>
+                                        <option value="FAIL">FAIL (Mob Ded.)</option>
+                                        <option value="ABSENT">ABSENT (Mob Ded.)</option>
+                                    </select>
+                                <?php else: ?>
+                                    <span class="small text-muted">Import App No first</span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php if ($readyReappearCount > 0): ?>
+            <div class="card-footer text-end">
+                <button type="submit" class="btn btn-navy btn-sm">
+                    <i class="fa-light fa-floppy-disk me-1"></i> Save Selected Reappear Result(s)
+                </button>
+            </div>
+        <?php endif; ?>
+    </form>
+</div>
+<?php endif; ?>
+
 <?php if ($batchCode !== '' && $existingResults !== []): ?>
 <div class="card card-nielit">
     <div class="card-header d-flex justify-content-between align-items-center">
@@ -191,7 +304,11 @@ $isUploadLocked = $batchCode !== '' && $batchStatus['uploaded_count'] > 0 && $ba
                         <td class="mono small"><?= e($er['exam_id']) ?></td>
                         <td class="mono small"><?= e($er['reg_no']) ?></td>
                         <td><?= e($er['full_name']) ?></td>
-                        <td class="text-center">#<?= (int) $er['attempt_no'] ?></td>
+                        <td class="text-center">
+                            <span class="badge bg-<?= (int) $er['attempt_no'] > 1 ? 'warning text-dark' : 'light text-dark border' ?>">
+                                #<?= (int) $er['attempt_no'] ?><?= (int) $er['attempt_no'] > 1 ? ' (Reappear)' : '' ?>
+                            </span>
+                        </td>
                         <td><span class="badge bg-<?= $er['result_status'] === 'PASS' ? 'success' : 'danger' ?>"><?= e($er['result_status']) ?></span></td>
                         <td><span class="badge bg-<?= $er['fee_paid_by'] === 'HQ' ? 'info text-dark' : 'warning text-dark' ?>"><?= e($er['fee_paid_by']) ?></span></td>
                         <td class="small text-muted"><?= e($er['uploaded_at']) ?></td>

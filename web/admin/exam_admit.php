@@ -20,6 +20,10 @@ if (isset($_GET['export'])) {
     match ($_GET['export']) {
         'candidate_sheet' => $batchCode !== '' ? ExamService::exportCandidateApplicationSheetXlsx($batchCode) : null,
         'admit_template' => $batchCode !== '' ? ExamService::exportAdmitCardTemplateXlsx($batchCode) : null,
+        'reappear_xlsx' => ExamService::exportReappearQueueXlsx($batchCode ?: null),
+        'reappear_pdf' => ExamService::exportReappearQueuePdf($batchCode ?: null),
+        'reappear_eligible_xlsx' => ExamService::exportReappearEligibleXlsx($batchCode ?: null),
+        'reappear_eligible_pdf' => ExamService::exportReappearEligiblePdf($batchCode ?: null),
         'final_xlsx' => ExamService::exportOriginalAppearedWithoutAdmitXlsx($batchCode ?: null),
         'final_pdf' => ExamService::exportAdmitListPdf($batchCode ?: null, false),
         'xlsx' => ExamService::exportAdmitListXlsx($batchCode ?: null),
@@ -60,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'rows' => $appPreview['rows'],
             ];
             $batchCode = $postBatch;
-            $activeTab = 'current';
+            $activeTab = $postTab === 'reappear' ? 'reappear' : 'current';
             $shouldRedirect = false;
         } elseif ($act === 'commit_app_xlsx') {
             $pending = $_SESSION['_pending_exam_app_import'] ?? null;
@@ -73,14 +77,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($res['skipped'] > 0) {
                 flash('warning', "Skipped {$res['skipped']} invalid/unverified row(s).");
             }
-            $postTab = 'current';
+            $postTab = $postTab === 'reappear' ? 'reappear' : 'current';
         } elseif ($act === 'import_app_xlsx') {
             $res = ExamService::importApplicationNumbersExcel($_FILES['app_file'] ?? [], $postBatch, $admin['username']);
             flash('success', "Imported Exam Application Numbers for {$res['updated']} verified candidate(s).");
             if ($res['skipped'] > 0) {
                 flash('warning', "Skipped {$res['skipped']} invalid/unverified row(s).");
             }
-            $postTab = 'current';
+            $postTab = $postTab === 'reappear' ? 'reappear' : 'current';
+        } elseif ($act === 'reappear_update_app') {
+            ExamService::updateApplicationNumber(
+                (string) ($_POST['exam_id'] ?? ''),
+                (string) ($_POST['application_number'] ?? ''),
+                $admin['username']
+            );
+            flash('success', 'Saved NIELIT Exam Application Number for reappear candidate.');
+            $postTab = 'reappear';
         } elseif ($act === 'reappear_add') {
             $newEid = ExamService::createReappearApplication(
                 (string) ($_POST['reg_no'] ?? ''),
@@ -191,6 +203,67 @@ $admitImportLocked = $batchCode !== '' && $originalAppearedRows !== [] && $pendi
     </li>
 </ul>
 
+<?php if ($appPreview !== null && in_array($activeTab, ['current', 'reappear'], true)): ?>
+<div class="card card-nielit mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Excel Application Number Import Preview</span>
+        <span class="small">
+            Total: <?= (int) $appPreview['total'] ?> |
+            Valid: <strong class="text-info"><?= (int) $appPreview['valid_count'] ?></strong> |
+            Errors/Skipped: <strong class="text-warning"><?= (int) $appPreview['error_count'] ?></strong>
+        </span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Row</th>
+                    <th>Exam ID</th>
+                    <th>Reg No</th>
+                    <th>Candidate</th>
+                    <th>Exam Status</th>
+                    <th>Application No</th>
+                    <th>Validation</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($appPreview['rows'] as $pr): ?>
+                    <tr class="<?= $pr['status'] === 'OK' ? 'table-success' : 'table-danger' ?>">
+                        <td><?= (int) $pr['row_num'] ?></td>
+                        <td class="mono small"><?= e($pr['exam_id']) ?></td>
+                        <td class="mono small"><?= e($pr['reg_no']) ?></td>
+                        <td><?= e($pr['full_name']) ?></td>
+                        <td class="small"><?= e($pr['exam_status']) ?></td>
+                        <td class="mono fw-semibold"><?= e($pr['application_number']) ?></td>
+                        <td>
+                            <?php if ($pr['status'] === 'OK'): ?>
+                                <span class="badge bg-success">READY</span>
+                            <?php else: ?>
+                                <span class="badge bg-danger">SKIP / ERROR</span>
+                                <span class="small text-danger"><?= e(implode('; ', $pr['issues'])) ?></span>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php if ($appPreview['valid_count'] > 0): ?>
+    <div class="card-footer d-flex justify-content-end">
+        <form method="post" class="m-0">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="commit_app_xlsx">
+            <input type="hidden" name="batch_code" value="<?= e($batchCode) ?>">
+            <input type="hidden" name="tab" value="<?= e($activeTab) ?>">
+            <button type="submit" class="btn btn-success btn-sm">
+                Confirm &amp; Import <?= (int) $appPreview['valid_count'] ?> Application Number(s)
+            </button>
+        </form>
+    </div>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
+
 <?php if ($activeTab === 'current'): ?>
     <div class="row g-3 mb-4">
         <div class="col-lg-5">
@@ -254,67 +327,6 @@ $admitImportLocked = $batchCode !== '' && $originalAppearedRows !== [] && $pendi
             </div>
         </div>
     </div>
-
-    <?php if ($appPreview !== null): ?>
-    <div class="card card-nielit mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <span>Excel Application Number Import Preview</span>
-            <span class="small">
-                Total: <?= (int) $appPreview['total'] ?> |
-                Valid: <strong class="text-info"><?= (int) $appPreview['valid_count'] ?></strong> |
-                Errors/Skipped: <strong class="text-warning"><?= (int) $appPreview['error_count'] ?></strong>
-            </span>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Row</th>
-                        <th>Exam ID</th>
-                        <th>Reg No</th>
-                        <th>Candidate</th>
-                        <th>Exam Status</th>
-                        <th>Application No</th>
-                        <th>Validation</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($appPreview['rows'] as $pr): ?>
-                        <tr class="<?= $pr['status'] === 'OK' ? 'table-success' : 'table-danger' ?>">
-                            <td><?= (int) $pr['row_num'] ?></td>
-                            <td class="mono small"><?= e($pr['exam_id']) ?></td>
-                            <td class="mono small"><?= e($pr['reg_no']) ?></td>
-                            <td><?= e($pr['full_name']) ?></td>
-                            <td class="small"><?= e($pr['exam_status']) ?></td>
-                            <td class="mono fw-semibold"><?= e($pr['application_number']) ?></td>
-                            <td>
-                                <?php if ($pr['status'] === 'OK'): ?>
-                                    <span class="badge bg-success">READY</span>
-                                <?php else: ?>
-                                    <span class="badge bg-danger">SKIP / ERROR</span>
-                                    <span class="small text-danger"><?= e(implode('; ', $pr['issues'])) ?></span>
-                                <?php endif; ?>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-        <?php if ($appPreview['valid_count'] > 0): ?>
-        <div class="card-footer d-flex justify-content-end">
-            <form method="post" class="m-0">
-                <?= csrf_field() ?>
-                <input type="hidden" name="action" value="commit_app_xlsx">
-                <input type="hidden" name="batch_code" value="<?= e($batchCode) ?>">
-                <input type="hidden" name="tab" value="current">
-                <button type="submit" class="btn btn-success btn-sm">
-                    Confirm &amp; Import <?= (int) $appPreview['valid_count'] ?> Application Number(s)
-                </button>
-            </form>
-        </div>
-        <?php endif; ?>
-    </div>
-    <?php endif; ?>
 
     <div class="card card-nielit mb-4">
         <div class="card-header">Current Batch Candidates — Pre-Export Verification &amp; Application Status (<?= count($currentExamRows) ?>)</div>
@@ -538,17 +550,25 @@ $admitImportLocked = $batchCode !== '' && $originalAppearedRows !== [] && $pendi
     <div class="card card-nielit mb-4">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span>2A · Reappear Candidates (FAIL / ABSENT on Latest Attempt — <?= count($reappearCandidates) ?>)</span>
-            <?php if ($reappearCandidates !== []): ?>
-                <form method="post" id="bulkReappearForm" class="m-0">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="action" value="reappear_bulk">
-                    <input type="hidden" name="batch_code" value="<?= e($batchCode) ?>">
-                    <input type="hidden" name="tab" value="reappear">
-                    <button type="submit" class="btn btn-sm btn-warning text-dark fw-semibold">
-                        <i class="fa-light fa-rotate-right me-1"></i> Reappear Selected Checkboxes
-                    </button>
-                </form>
-            <?php endif; ?>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <?php if ($reappearCandidates !== []): ?>
+                    <a href="?<?= e(http_build_query(array_filter(['batch_code' => $batchCode, 'export' => 'reappear_eligible_xlsx']))) ?>" class="btn btn-sm btn-light">
+                        <i class="fa-light fa-file-excel me-1"></i> Export Eligible .xlsx
+                    </a>
+                    <a href="?<?= e(http_build_query(array_filter(['batch_code' => $batchCode, 'export' => 'reappear_eligible_pdf']))) ?>" class="btn btn-sm btn-danger">
+                        <i class="fa-light fa-file-pdf me-1"></i> Export Eligible PDF
+                    </a>
+                    <form method="post" id="bulkReappearForm" class="m-0">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action" value="reappear_bulk">
+                        <input type="hidden" name="batch_code" value="<?= e($batchCode) ?>">
+                        <input type="hidden" name="tab" value="reappear">
+                        <button type="submit" class="btn btn-sm btn-warning text-dark fw-semibold">
+                            <i class="fa-light fa-rotate-right me-1"></i> Reappear Selected Checkboxes
+                        </button>
+                    </form>
+                <?php endif; ?>
+            </div>
         </div>
         <div class="table-responsive">
             <table class="table table-hover table-sm align-middle mb-0 table-nielit">
@@ -619,48 +639,104 @@ $admitImportLocked = $batchCode !== '' && $originalAppearedRows !== [] && $pendi
         <?php endforeach; ?>
     </div>
 
-    <?php if ($activeReappearRows !== []): ?>
     <div class="card card-nielit mb-4">
-        <div class="card-header">2B · Active Reappear Queue (Attempt #2+ — <?= count($activeReappearRows) ?>)</div>
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>2B · Active Reappear Queue (Attempt #2+ — <?= count($activeReappearRows) ?>)</span>
+            <?php if ($activeReappearRows !== []): ?>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="?<?= e(http_build_query(array_filter(['batch_code' => $batchCode, 'export' => 'reappear_xlsx']))) ?>" class="btn btn-sm btn-light">
+                        <i class="fa-light fa-file-excel me-1"></i> Export Reappear List .xlsx
+                    </a>
+                    <a href="?<?= e(http_build_query(array_filter(['batch_code' => $batchCode, 'export' => 'reappear_pdf']))) ?>" class="btn btn-sm btn-danger">
+                        <i class="fa-light fa-file-pdf me-1"></i> Export Reappear List PDF
+                    </a>
+                </div>
+            <?php endif; ?>
+        </div>
+        <?php if ($activeReappearRows !== []): ?>
+            <div class="card-body border-bottom py-2 bg-light">
+                <form method="post" enctype="multipart/form-data" class="row g-2 align-items-center">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="batch_code" value="<?= e($batchCode) ?>">
+                    <input type="hidden" name="tab" value="reappear">
+                    <div class="col-md-5 small text-muted">
+                        Export <strong>Reappear List .xlsx</strong>, fill new <code>application_number</code> for Attempt #2+, and import here (or enter inline below) before uploading Reappear Results.
+                    </div>
+                    <div class="col-md-3">
+                        <input type="file" name="app_file" accept=".xlsx" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" name="action" value="preview_app_xlsx" class="btn btn-outline-primary btn-sm w-100">Preview Excel</button>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" name="action" value="import_app_xlsx" class="btn btn-teal btn-sm w-100">Import App Nos</button>
+                    </div>
+                </form>
+            </div>
+        <?php endif; ?>
         <div class="table-responsive">
             <table class="table table-hover table-sm align-middle mb-0 table-nielit">
                 <thead>
                     <tr>
                         <th>Exam ID</th>
                         <th>Reg No</th>
+                        <th>NIELIT Regn</th>
                         <th>Candidate Name</th>
                         <th>Attempt</th>
-                        <th>Application No</th>
+                        <th>NIELIT Exam Application No</th>
                         <th>Status / Result</th>
                         <th>Details</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($activeReappearRows as $ar): ?>
-                        <tr>
-                            <td class="mono fw-semibold text-primary"><?= e($ar['exam_id']) ?></td>
-                            <td class="mono"><?= e($ar['reg_no']) ?></td>
-                            <td><?= e($ar['full_name']) ?></td>
-                            <td class="text-center"><span class="badge bg-info text-dark">#<?= (int) $ar['attempt_no'] ?></span></td>
-                            <td class="mono small"><?= str_starts_with((string) $ar['application_number'], 'PENDING-') ? '<span class="badge bg-light text-muted border">Pending Excel Import</span>' : e($ar['application_number']) ?></td>
-                            <td>
-                                <?php if (!empty($ar['result_status'])): ?>
-                                    <span class="badge bg-<?= $ar['result_status'] === 'PASS' ? 'success' : 'danger' ?>"><?= e($ar['result_status']) ?></span>
-                                <?php else: ?>
-                                    <span class="badge bg-warning text-dark">Awaiting Result</span>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <a href="?<?= e(http_build_query(array_filter(['batch_code' => $batchCode, 'tab' => 'reappear', 'detail_reg_no' => $ar['reg_no']]))) ?>"
-                                   class="btn btn-outline-primary btn-sm">View Attempts</a>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
+                    <?php if ($activeReappearRows === []): ?>
+                        <tr><td colspan="8" class="text-center text-muted py-4">No active reappear queue records yet. Select FAIL/ABSENT candidates in 2A above to schedule reappear.</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($activeReappearRows as $ar): ?>
+                            <?php $isPendingApp = empty($ar['application_number']) || str_starts_with((string) $ar['application_number'], 'PENDING-'); ?>
+                            <tr>
+                                <td class="mono fw-semibold text-primary"><?= e($ar['exam_id']) ?></td>
+                                <td class="mono"><?= e($ar['reg_no']) ?></td>
+                                <td class="mono small"><?= e($ar['nielit_reg_no'] ?: '-') ?></td>
+                                <td><?= e($ar['full_name']) ?></td>
+                                <td class="text-center"><span class="badge bg-info text-dark">#<?= (int) $ar['attempt_no'] ?></span></td>
+                                <td>
+                                    <?php if ($isPendingApp): ?>
+                                        <form method="post" class="d-flex gap-1 align-items-center m-0">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="action" value="reappear_update_app">
+                                            <input type="hidden" name="batch_code" value="<?= e($ar['batch_code']) ?>">
+                                            <input type="hidden" name="tab" value="reappear">
+                                            <input type="hidden" name="exam_id" value="<?= e($ar['exam_id']) ?>">
+                                            <input type="text" name="application_number" class="form-control form-control-sm mono" style="width:155px" placeholder="Enter App No..." required>
+                                            <button type="submit" class="btn btn-teal btn-sm">Save</button>
+                                        </form>
+                                    <?php else: ?>
+                                        <span class="mono fw-semibold text-success"><?= e($ar['application_number']) ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if (!empty($ar['result_status'])): ?>
+                                        <span class="badge bg-<?= $ar['result_status'] === 'PASS' ? 'success' : 'danger' ?>"><?= e($ar['result_status']) ?></span>
+                                    <?php elseif ($isPendingApp): ?>
+                                        <span class="badge bg-secondary">Needs App No</span>
+                                    <?php else: ?>
+                                        <a href="<?= e(app_url('web/admin/result_import.php?batch_code=' . urlencode($ar['batch_code']) . '#reappear-entry')) ?>" class="badge bg-warning text-dark text-decoration-none">
+                                            Awaiting Result → Add
+                                        </a>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <a href="?<?= e(http_build_query(array_filter(['batch_code' => $batchCode, 'tab' => 'reappear', 'detail_reg_no' => $ar['reg_no']]))) ?>"
+                                       class="btn btn-outline-primary btn-sm">View Attempts</a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </tbody>
             </table>
         </div>
     </div>
-    <?php endif; ?>
 
     <div class="card card-nielit">
         <div class="card-header">2C · Previous Appearance &amp; Admit Card Trace History (<code>examination_history</code> — <?= count($examHistory) ?>)</div>

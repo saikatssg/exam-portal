@@ -43,6 +43,8 @@ class ResultService
             "SELECT
                 COUNT(CASE WHEN e.exam_status = 'VERIFIED' AND e.application_number NOT LIKE 'PENDING-%' THEN 1 END) AS total_admitted,
                 COUNT(CASE WHEN e.exam_status = 'VERIFIED' AND e.application_number NOT LIKE 'PENDING-%' AND r.result_id IS NULL THEN 1 END) AS pending_count,
+                COUNT(CASE WHEN e.attempt_no > 1 AND e.exam_status = 'VERIFIED' AND e.application_number NOT LIKE 'PENDING-%' AND r.result_id IS NULL THEN 1 END) AS reappear_pending_count,
+                COUNT(CASE WHEN e.attempt_no > 1 AND e.exam_status = 'VERIFIED' AND (e.application_number = '' OR e.application_number LIKE 'PENDING-%') AND r.result_id IS NULL THEN 1 END) AS reappear_awaiting_app_count,
                 COUNT(r.result_id) AS uploaded_count
              FROM examination e
              LEFT JOIN result r ON r.exam_id = e.exam_id
@@ -53,8 +55,44 @@ class ResultService
         return [
             'total_admitted' => (int) ($row['total_admitted'] ?? 0),
             'pending_count' => (int) ($row['pending_count'] ?? 0),
+            'reappear_pending_count' => (int) ($row['reappear_pending_count'] ?? 0),
+            'reappear_awaiting_app_count' => (int) ($row['reappear_awaiting_app_count'] ?? 0),
             'uploaded_count' => (int) ($row['uploaded_count'] ?? 0),
         ];
+    }
+
+    /**
+     * List verified examination rows that do not yet have a result row (optionally filtered to Attempt #2+ Reappear).
+     */
+    public static function listPendingResults(?string $batchCode = null, ?bool $reappearOnly = null): array
+    {
+        $pdo = getDbConnection();
+        $params = [];
+        $sql = "SELECT e.exam_id, e.reg_no, e.batch_code, e.application_number, e.admit_card_no, e.attempt_no, e.exam_status,
+                       s.nielit_reg_no,
+                       TRIM(CONCAT(s.first_name, ' ', COALESCE(s.last_name, ''))) AS full_name,
+                       c.course_name,
+                       CASE WHEN e.application_number <> '' AND e.application_number NOT LIKE 'PENDING-%' THEN 1 ELSE 0 END AS has_app_no
+                FROM examination e
+                JOIN students s ON s.reg_no = e.reg_no
+                JOIN batchcode_master b ON b.batch_code = e.batch_code
+                LEFT JOIN course_master c ON c.course_code = b.course_code
+                LEFT JOIN result r ON r.exam_id = e.exam_id
+                WHERE r.result_id IS NULL
+                  AND e.exam_status = 'VERIFIED'";
+        if ($batchCode !== null && $batchCode !== '') {
+            $sql .= ' AND e.batch_code = :bc';
+            $params[':bc'] = $batchCode;
+        }
+        if ($reappearOnly === true) {
+            $sql .= ' AND e.attempt_no > 1';
+        } elseif ($reappearOnly === false) {
+            $sql .= ' AND e.attempt_no = 1';
+        }
+        $scoped = scopeMobilizerQuery($sql, $params, 'b');
+        $stmt = $pdo->prepare($scoped['sql'] . ' ORDER BY e.batch_code DESC, e.attempt_no DESC, e.reg_no ASC');
+        $stmt->execute($scoped['params']);
+        return $stmt->fetchAll();
     }
 
     public static function parseAndValidate(string $filePath, string $batchCode): array
@@ -107,23 +145,35 @@ class ResultService
              FROM examination e
              JOIN students s ON s.reg_no = e.reg_no
              LEFT JOIN result r ON r.exam_id = e.exam_id
-             WHERE e.batch_code = :bc"
+             WHERE e.batch_code = :bc
+             ORDER BY e.attempt_no DESC, e.reg_no ASC"
         );
         $examStmt->execute([':bc' => $batchCode]);
         $examRows = $examStmt->fetchAll();
 
         $byAppNo = [];
         $byNielitReg = [];
+        $byNielitAttempt = [];
         $byExamId = [];
         $byRegNo = [];
+        $byRegAttempt = [];
         foreach ($examRows as $er) {
-            $byAppNo[strtoupper((string) $er['application_number'])] = $er;
-            $byExamId[strtoupper((string) $er['exam_id'])] = $er;
-            if (!empty($er['nielit_reg_no']) && ($er['existing_result_id'] === null || !isset($byNielitReg[strtoupper((string) $er['nielit_reg_no'])]))) {
-                $byNielitReg[strtoupper((string) $er['nielit_reg_no'])] = $er;
+            if (!empty($er['application_number']) && !str_starts_with((string) $er['application_number'], 'PENDING-')) {
+                $byAppNo[strtoupper((string) $er['application_number'])] = $er;
             }
-            if ($er['existing_result_id'] === null || !isset($byRegNo[strtoupper((string) $er['reg_no'])])) {
-                $byRegNo[strtoupper((string) $er['reg_no'])] = $er;
+            $byExamId[strtoupper((string) $er['exam_id'])] = $er;
+            $attKey = (string) ((int) $er['attempt_no']);
+            if (!empty($er['nielit_reg_no'])) {
+                $nrKey = strtoupper((string) $er['nielit_reg_no']);
+                $byNielitAttempt[$nrKey . '#' . $attKey] = $er;
+                if ($er['existing_result_id'] === null || !isset($byNielitReg[$nrKey])) {
+                    $byNielitReg[$nrKey] = $er;
+                }
+            }
+            $rgKey = strtoupper((string) $er['reg_no']);
+            $byRegAttempt[$rgKey . '#' . $attKey] = $er;
+            if ($er['existing_result_id'] === null || !isset($byRegNo[$rgKey])) {
+                $byRegNo[$rgKey] = $er;
             }
         }
 
@@ -161,14 +211,19 @@ class ResultService
             };
             $attemptIn = $get(['attempt_no', 'attempt_number']);
 
-            // Fetch candidate uniquely by application_number or nielit_reg_no (with exam_id / reg_no fallback)
+            // Fetch candidate uniquely by application_number, exam_id, or attempt-aware nielit_reg_no / reg_no
             $matched = null;
+            $attSuffix = ($attemptIn !== '' && is_numeric($attemptIn)) ? ('#' . (int) $attemptIn) : '';
             if ($appNo !== '' && isset($byAppNo[strtoupper($appNo)])) {
                 $matched = $byAppNo[strtoupper($appNo)];
-            } elseif ($nielitRegNo !== '' && isset($byNielitReg[strtoupper($nielitRegNo)])) {
-                $matched = $byNielitReg[strtoupper($nielitRegNo)];
             } elseif ($examId !== '' && isset($byExamId[strtoupper($examId)])) {
                 $matched = $byExamId[strtoupper($examId)];
+            } elseif ($attSuffix !== '' && $nielitRegNo !== '' && isset($byNielitAttempt[strtoupper($nielitRegNo) . $attSuffix])) {
+                $matched = $byNielitAttempt[strtoupper($nielitRegNo) . $attSuffix];
+            } elseif ($attSuffix !== '' && $regNo !== '' && isset($byRegAttempt[strtoupper($regNo) . $attSuffix])) {
+                $matched = $byRegAttempt[strtoupper($regNo) . $attSuffix];
+            } elseif ($nielitRegNo !== '' && isset($byNielitReg[strtoupper($nielitRegNo)])) {
+                $matched = $byNielitReg[strtoupper($nielitRegNo)];
             } elseif ($regNo !== '' && isset($byRegNo[strtoupper($regNo)])) {
                 $matched = $byRegNo[strtoupper($regNo)];
             }
@@ -180,6 +235,9 @@ class ResultService
             if ($matched === null) {
                 $issues[] = 'Unmatched application_number / nielit_reg_no / exam_id / reg_no in batch';
             } else {
+                if (empty($matched['application_number']) || str_starts_with((string) $matched['application_number'], 'PENDING-')) {
+                    $issues[] = 'NIELIT Application No is PENDING for ' . $matched['exam_id'] . ' (import in Examination Part 2 first)';
+                }
                 if ($nielitRegNo !== '' && !empty($matched['nielit_reg_no']) && strcasecmp($nielitRegNo, (string) $matched['nielit_reg_no']) !== 0) {
                     $issues[] = "NIELIT Regn No mismatch ({$nielitRegNo} vs {$matched['nielit_reg_no']})";
                 }
@@ -299,7 +357,52 @@ class ResultService
         }
     }
 
-    public static function listResults(?string $batchCode = null, ?string $statusFilter = null): array
+    /**
+     * Direct Reappear Result Entry: Validates pending Attempt #2+ candidates and delegates to commitResults().
+     */
+    public static function commitManualReappearResults(string $batchCode, array $statusesByExamId, string $adminUser): array
+    {
+        assert_batch_access($batchCode);
+        $pending = self::listPendingResults($batchCode, true);
+        $pendingByEid = [];
+        foreach ($pending as $row) {
+            if ((int) ($row['has_app_no'] ?? 0) === 1) {
+                $pendingByEid[(string) $row['exam_id']] = $row;
+            }
+        }
+
+        $rowsToCommit = [];
+        foreach ($statusesByExamId as $examId => $rawStatus) {
+            $status = strtoupper(trim((string) $rawStatus));
+            if ($status === '') {
+                continue;
+            }
+            if (!in_array($status, ['PASS', 'FAIL', 'ABSENT'], true)) {
+                throw new InvalidArgumentException("Invalid result status '{$status}' for {$examId}.");
+            }
+            $examId = trim((string) $examId);
+            if (!isset($pendingByEid[$examId])) {
+                throw new RuntimeException("Candidate {$examId} is not ready for reappear result entry (verify App No and ensure result is not already entered).");
+            }
+            $p = $pendingByEid[$examId];
+            $rowsToCommit[] = [
+                'status' => 'OK',
+                'exam_id' => $p['exam_id'],
+                'reg_no' => $p['reg_no'],
+                'application_number' => $p['application_number'],
+                'attempt_no' => (int) $p['attempt_no'],
+                'result_status' => $status,
+            ];
+        }
+
+        if ($rowsToCommit === []) {
+            throw new InvalidArgumentException('Select PASS, FAIL, or ABSENT for at least one reappear candidate.');
+        }
+
+        return self::commitResults($batchCode, $rowsToCommit, $adminUser);
+    }
+
+    public static function listResults(?string $batchCode = null, ?string $statusFilter = null, ?string $attemptMode = null): array
     {
         $pdo = getDbConnection();
         $params = [];
@@ -322,6 +425,11 @@ class ResultService
         if ($statusFilter !== null && in_array($statusFilter, ['PASS', 'FAIL', 'ABSENT'], true)) {
             $sql .= ' AND r.result_status = :rs';
             $params[':rs'] = $statusFilter;
+        }
+        if ($attemptMode === 'first') {
+            $sql .= ' AND r.attempt_no = 1';
+        } elseif ($attemptMode === 'reappear') {
+            $sql .= ' AND r.attempt_no > 1';
         }
 
         $scoped = scopeMobilizerQuery($sql, $params, 'b');

@@ -795,6 +795,173 @@ class ExamService
     }
 
     /**
+     * Part 2A Export (.xlsx): Eligible Reappear Candidates (FAIL / ABSENT on latest attempt).
+     */
+    public static function exportReappearEligibleXlsx(?string $batchCode = null): never
+    {
+        if ($batchCode !== null && $batchCode !== '') {
+            assert_batch_access($batchCode);
+        }
+        $rows = self::listReappearCandidates($batchCode ?: null);
+        $data = array_map(static fn(array $r): array => [
+            $r['reg_no'],
+            $r['nielit_reg_no'] ?? '',
+            $r['full_name'],
+            $r['batch_code'],
+            $r['course_name'] ?? '',
+            $r['prev_exam_id'],
+            $r['prev_application_number'],
+            $r['prev_attempt_no'],
+            $r['total_attempts'],
+            $r['last_result_status'],
+        ], $rows);
+
+        $suffix = ($batchCode !== null && $batchCode !== '') ? batch_code_compact($batchCode) : 'all_batches';
+        self::streamXlsx(
+            'reappear_eligible_' . $suffix . '.xlsx',
+            'Eligible Reappear',
+            ['reg_no', 'nielit_reg_no', 'student_name', 'batch_code', 'course_name', 'last_exam_id', 'last_application_number', 'last_attempt_no', 'total_attempts', 'last_result_status'],
+            $data
+        );
+    }
+
+    /**
+     * Part 2A Export (PDF): Eligible Reappear Candidates (FAIL / ABSENT on latest attempt).
+     */
+    public static function exportReappearEligiblePdf(?string $batchCode = null): never
+    {
+        $batch = ($batchCode !== null && $batchCode !== '') ? assert_batch_access($batchCode) : null;
+        $rows = self::listReappearCandidates($batchCode ?: null);
+
+        $trHtml = '';
+        $i = 1;
+        foreach ($rows as $r) {
+            $trHtml .= '<tr>'
+                . '<td>' . ($i++) . '</td>'
+                . '<td class="mono">' . e($r['reg_no']) . '</td>'
+                . '<td class="mono">' . e($r['nielit_reg_no'] ?? '-') . '</td>'
+                . '<td>' . e($r['full_name']) . '</td>'
+                . '<td class="mono">' . e($r['prev_exam_id']) . '</td>'
+                . '<td class="mono">' . e($r['prev_application_number']) . '</td>'
+                . '<td style="text-align:center">' . e((string) $r['total_attempts']) . '</td>'
+                . '<td><strong>' . e($r['last_result_status']) . '</strong></td>'
+                . '</tr>';
+        }
+
+        $html = self::buildReappearPdfHtml(
+            'NIELIT KOLKATA — ELIGIBLE REAPPEAR CANDIDATES (FAIL / ABSENT)',
+            $batch,
+            '<th>#</th><th>Reg No</th><th>NIELIT Regn No</th><th>Candidate Name</th><th>Last Exam ID</th><th>Last Application No</th><th>Attempts</th><th>Last Result</th>',
+            $trHtml,
+            8,
+            'No eligible reappear candidates found.'
+        );
+        $suffix = ($batchCode !== null && $batchCode !== '') ? batch_code_compact($batchCode) : 'all_batches';
+        self::streamPdf($html, 'reappear_eligible_' . $suffix . '.pdf', 'landscape');
+    }
+
+    /**
+     * Part 2B Export (.xlsx): Active Reappear Queue (Attempt #2+) ready for NIELIT Application No entry/re-import.
+     */
+    public static function exportReappearQueueXlsx(?string $batchCode = null): never
+    {
+        if ($batchCode !== null && $batchCode !== '') {
+            assert_batch_access($batchCode);
+        }
+        $rows = self::listExaminationRows($batchCode ?: null, 2);
+        $data = array_map(static function (array $row): array {
+            $appNo = str_starts_with((string) $row['application_number'], 'PENDING-') ? '' : (string) $row['application_number'];
+            return [
+                $row['exam_id'],
+                $row['reg_no'],
+                $row['nielit_reg_no'] ?? '',
+                $row['full_name'],
+                $row['father_name'] ?? '',
+                $row['dob'] ?? '',
+                $row['batch_code'],
+                $row['attempt_no'],
+                $row['exam_status'],
+                $appNo,
+                $row['admit_card_no'] ?? '',
+                $row['result_status'] ?? 'PENDING',
+            ];
+        }, $rows);
+
+        $suffix = ($batchCode !== null && $batchCode !== '') ? batch_code_compact($batchCode) : 'all_batches';
+        self::streamXlsx(
+            'reappear_candidates_' . $suffix . '.xlsx',
+            'Reappear Candidates',
+            ['exam_id', 'reg_no', 'nielit_reg_no', 'student_name', 'father_name', 'dob', 'batch_code', 'attempt_no', 'exam_status', 'application_number', 'admit_card_no', 'result_status'],
+            $data
+        );
+    }
+
+    /**
+     * Part 2B Export (PDF): Active Reappear Queue (Attempt #2+).
+     */
+    public static function exportReappearQueuePdf(?string $batchCode = null): never
+    {
+        $batch = ($batchCode !== null && $batchCode !== '') ? assert_batch_access($batchCode) : null;
+        $rows = self::listExaminationRows($batchCode ?: null, 2);
+
+        $trHtml = '';
+        $i = 1;
+        foreach ($rows as $r) {
+            $appDisplay = str_starts_with((string) $r['application_number'], 'PENDING-') ? 'Pending Import' : $r['application_number'];
+            $trHtml .= '<tr>'
+                . '<td>' . ($i++) . '</td>'
+                . '<td class="mono">' . e($r['exam_id']) . '</td>'
+                . '<td class="mono">' . e($r['reg_no']) . '</td>'
+                . '<td class="mono">' . e($r['nielit_reg_no'] ?? '-') . '</td>'
+                . '<td>' . e($r['full_name']) . '</td>'
+                . '<td style="text-align:center">#' . e((string) $r['attempt_no']) . '</td>'
+                . '<td class="mono">' . e($appDisplay) . '</td>'
+                . '<td class="mono">' . e($r['admit_card_no'] ?: '-') . '</td>'
+                . '<td>' . e($r['result_status'] ?: 'Awaiting Result') . '</td>'
+                . '</tr>';
+        }
+
+        $html = self::buildReappearPdfHtml(
+            'NIELIT KOLKATA — REAPPEAR EXAMINATION LIST (ATTEMPT #2+)',
+            $batch,
+            '<th>#</th><th>Exam ID</th><th>Reg No</th><th>NIELIT Regn No</th><th>Candidate Name</th><th>Attempt</th><th>Application No</th><th>Admit Card No</th><th>Result Status</th>',
+            $trHtml,
+            9,
+            'No reappear queue records found.'
+        );
+        $suffix = ($batchCode !== null && $batchCode !== '') ? batch_code_compact($batchCode) : 'all_batches';
+        self::streamPdf($html, 'reappear_candidates_' . $suffix . '.pdf', 'landscape');
+    }
+
+    private static function buildReappearPdfHtml(string $title, ?array $batch, string $theadCols, string $trHtml, int $colspan, string $emptyMsg): string
+    {
+        $metaHtml = $batch
+            ? '<strong>Batch:</strong> ' . e($batch['batch_code']) . ' &nbsp;|&nbsp;
+               <strong>Course:</strong> ' . e($batch['course_name']) . ' (' . e((string) $batch['duration']) . ' hrs)<br>
+               <strong>Mobilizer:</strong> ' . e($batch['mobilizer_name']) . ' &nbsp;|&nbsp;
+               <strong>District:</strong> ' . e($batch['district_name'])
+            : '<strong>Scope:</strong> All Accessible Batches';
+
+        return '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+            body{font-family:DejaVu Sans,sans-serif;font-size:11px;color:#1A2440}
+            .hdr{background:#0F2340;color:#fff;padding:12px 16px;border-bottom:4px solid #0A7EA4}
+            .hdr h2{margin:0;font-size:15px}
+            .meta{margin:10px 0;font-size:10.5px;background:#F0F4F9;padding:8px 12px;border-left:4px solid #0A7EA4}
+            table{width:100%;border-collapse:collapse;margin-top:8px}
+            th{background:#0F2340;color:#fff;padding:6px 8px;text-align:left;font-size:10px}
+            td{padding:5px 8px;border-bottom:1px solid #CBD5E8;font-size:10px}
+            .mono{font-family:DejaVu Sans Mono,monospace}
+        </style></head><body>
+        <div class="hdr"><h2>' . e($title) . '</h2></div>
+        <div class="meta">' . $metaHtml . '</div>
+        <table>
+            <thead><tr>' . $theadCols . '</tr></thead>
+            <tbody>' . ($trHtml !== '' ? $trHtml : '<tr><td colspan="' . $colspan . '">' . e($emptyMsg) . '</td></tr>') . '</tbody>
+        </table>
+        </body></html>';
+    }
+
+    /**
      * Part 3 Full Export: Appeared List including Admit Card No & Roll Number.
      */
     public static function exportAdmitListXlsx(?string $batchCode = null): never
